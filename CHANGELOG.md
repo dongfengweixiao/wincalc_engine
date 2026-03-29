@@ -1,3 +1,10 @@
+## 0.0.11
+
+### Fixed
+
+- **Programmer Mode Mod Command Symbol Display**
+  - Fixed mod command not displaying the `%` symbol in expression for programmer calculator mode
+
 ## 0.0.10
 
 ### Added

@@ -197,6 +197,7 @@ public:
             {SIDS_CEIL, L"ceil"},
             {SIDS_NAND, L"NAND"},
             {SIDS_NOR, L"NOR"},
+            {SIDS_PROGRAMMER_MOD, L"%"},
             // Sec, Csc, Cot by angle mode
             {SIDS_SECD, L"sec"},
             {SIDS_ASECD, L"asec"},
