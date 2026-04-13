@@ -1072,20 +1072,20 @@ public:
     void LoadData() override {
         if (m_loaded) return;
 
-        // Define categories
+        // Define categories — names are ARB keys for localization
         m_categories = {
-            {0, L"Length", true},
-            {1, L"Weight and Mass", true},
-            {2, L"Temperature", true},
-            {3, L"Energy", true},
-            {4, L"Area", true},
-            {5, L"Speed", true},
-            {6, L"Time", true},
-            {7, L"Power", true},
-            {8, L"Data", false},
-            {9, L"Pressure", true},
-            {10, L"Angle", true},
-            {11, L"Volume", true},
+            {0, L"categoryNameLength", true},
+            {1, L"categoryNameWeight", true},
+            {2, L"categoryNameTemperature", true},
+            {3, L"categoryNameEnergy", true},
+            {4, L"categoryNameArea", true},
+            {5, L"categoryNameSpeed", true},
+            {6, L"categoryNameTime", true},
+            {7, L"categoryNamePower", true},
+            {8, L"categoryNameData", false},
+            {9, L"categoryNamePressure", true},
+            {10, L"categoryNameAngle", true},
+            {11, L"categoryNameVolume", true},
         };
 
         // Define units for each category
@@ -1139,11 +1139,19 @@ private:
     std::unordered_map<int, std::vector<UnitConversionManager::Unit>> m_categoryUnits;
     std::unordered_map<int, std::unordered_map<UnitConversionManager::Unit, UnitConversionManager::ConversionData, UnitConversionManager::UnitHash>> m_ratios;
     std::unordered_map<int, UnitConversionManager::Unit> m_unitById; // Map unit ID to complete Unit object
+    std::unordered_map<int, int> m_unitOrder; // Map unit ID to order (weight)
+    std::unordered_map<int, std::wstring> m_unitAccessibleName; // Map unit ID to accessible name
+    std::unordered_map<int, bool> m_unitIsConversionSource; // Map unit ID to isConversionSource
+    std::unordered_map<int, bool> m_unitIsConversionTarget; // Map unit ID to isConversionTarget
 
-    void addUnit(int categoryId, int unitId, const std::wstring& name, const std::wstring& abbr, bool isWhimsical = false) {
-        UnitConversionManager::Unit unit(unitId, name, abbr, true, true, isWhimsical);
+    void addUnit(int categoryId, int unitId, const std::wstring& name, const std::wstring& abbr, int order = 0, bool isWhimsical = false, bool isConversionSource = true, bool isConversionTarget = true) {
+        UnitConversionManager::Unit unit(unitId, name, abbr, isConversionSource, isConversionTarget, isWhimsical);
         m_categoryUnits[categoryId].push_back(unit);
         m_unitById[unitId] = unit; // Store complete unit object
+        m_unitOrder[unitId] = order; // Store unit order (weight)
+        m_unitAccessibleName[unitId] = name; // Store accessible name (same as name for now)
+        m_unitIsConversionSource[unitId] = isConversionSource; // Store isConversionSource
+        m_unitIsConversionTarget[unitId] = isConversionTarget; // Store isConversionTarget
     }
 
     void addRatio(int fromUnitId, int toUnitId, double ratio, double offset = 0.0, bool offsetFirst = false) {
@@ -1177,40 +1185,40 @@ private:
     }
 
     void initLengthUnits() {
-        // Length units (category 0) - Reordered to user's specification
-        addUnit(0, 111, L"Angstroms", L"Å");
-        addUnit(0, 105, L"Nanometers", L"nm");
-        addUnit(0, 104, L"Micrometers", L"μm");
-        addUnit(0, 103, L"Millimeters", L"mm");
-        addUnit(0, 102, L"Centimeters", L"cm");
-        addUnit(0, 100, L"Meters", L"m");
-        addUnit(0, 101, L"Kilometers", L"km");
-        addUnit(0, 109, L"Inches", L"in");
-        addUnit(0, 108, L"Feet", L"ft");
-        addUnit(0, 107, L"Yards", L"yd");
-        addUnit(0, 106, L"Miles", L"mi");
-        addUnit(0, 110, L"Nautical miles", L"nmi");
+        // Length units (category 0) - names are ARB keys for localization
+        addUnit(0, 100, L"unitNameMeter", L"unitAbbreviationMeter");
+        addUnit(0, 101, L"unitNameKilometer", L"unitAbbreviationKilometer");
+        addUnit(0, 102, L"unitNameCentimeter", L"unitAbbreviationCentimeter");
+        addUnit(0, 103, L"unitNameMillimeter", L"unitAbbreviationMillimeter");
+        addUnit(0, 104, L"unitNameMicron", L"unitAbbreviationMicron");
+        addUnit(0, 105, L"unitNameNanometer", L"unitAbbreviationNanometer");
+        addUnit(0, 106, L"unitNameMile", L"unitAbbreviationMile");
+        addUnit(0, 107, L"unitNameYard", L"unitAbbreviationYard");
+        addUnit(0, 108, L"unitNameFoot", L"unitAbbreviationFoot");
+        addUnit(0, 109, L"unitNameInch", L"unitAbbreviationInch");
+        addUnit(0, 110, L"unitNameNauticalMile", L"unitAbbreviationNauticalMile");
+        addUnit(0, 111, L"unitNameAngstrom", L"unitAbbreviationAngstrom");
 
         // Whimsical units (at the end)
-        addUnit(0, 180, L"Paperclips", L"paperclip", true);       // Small length unit
-        addUnit(0, 181, L"Hands", L"hand", true);                 // Horse height unit
-        addUnit(0, 182, L"Jumbo jets", L"jumbo jet", true);       // Large length unit
+        addUnit(0, 180, L"unitNamePaperclip", L"unitAbbreviationPaperclip", true);
+        addUnit(0, 181, L"unitNameHand", L"unitAbbreviationHand", true);
+        addUnit(0, 182, L"unitNameJumboJet", L"unitAbbreviationJumboJet", true);
 
         // Use automatic bidirectional conversion based on factors to meters (base unit)
         // Factors are relative to meters: 1 m = 1.0, 1 km = 1000 m, etc.
         std::vector<std::pair<int, double>> lengthFactors;
-        lengthFactors.push_back(std::make_pair(111, 0.0000000001)); // Angstroms
-        lengthFactors.push_back(std::make_pair(105, 0.000000001));  // Nanometers
-        lengthFactors.push_back(std::make_pair(104, 0.000001));     // Micrometers
-        lengthFactors.push_back(std::make_pair(103, 0.001));        // Millimeters
-        lengthFactors.push_back(std::make_pair(102, 0.01));         // Centimeters
         lengthFactors.push_back(std::make_pair(100, 1.0));          // Meters (base)
         lengthFactors.push_back(std::make_pair(101, 1000.0));       // Kilometers
-        lengthFactors.push_back(std::make_pair(109, 0.0254));       // Inches
-        lengthFactors.push_back(std::make_pair(108, 0.3048));       // Feet
-        lengthFactors.push_back(std::make_pair(107, 0.9144));       // Yards
+        lengthFactors.push_back(std::make_pair(102, 0.01));         // Centimeters
+        lengthFactors.push_back(std::make_pair(103, 0.001));        // Millimeters
+        lengthFactors.push_back(std::make_pair(104, 0.000001));     // Micrometers
+        lengthFactors.push_back(std::make_pair(105, 0.000000001));  // Nanometers
         lengthFactors.push_back(std::make_pair(106, 1609.344));     // Miles
+        lengthFactors.push_back(std::make_pair(107, 0.9144));       // Yards
+        lengthFactors.push_back(std::make_pair(108, 0.3048));       // Feet
+        lengthFactors.push_back(std::make_pair(109, 0.0254));       // Inches
         lengthFactors.push_back(std::make_pair(110, 1852.0));       // Nautical miles
+        lengthFactors.push_back(std::make_pair(111, 0.0000000001)); // Angstroms
         lengthFactors.push_back(std::make_pair(180, 0.035052));     // Paperclips
         lengthFactors.push_back(std::make_pair(181, 0.18669));      // Hands
         lengthFactors.push_back(std::make_pair(182, 76.0));         // Jumbo jets
@@ -1218,26 +1226,26 @@ private:
     }
 
     void initWeightUnits() {
-        // Weight units (category 1) - Reordered to user's specification
-        addUnit(1, 207, L"Carats", L"ct");
-        addUnit(1, 202, L"Milligrams", L"mg");
-        addUnit(1, 208, L"Centigrams", L"cg");
-        addUnit(1, 209, L"Decigrams", L"dg");
-        addUnit(1, 201, L"Grams", L"g");
-        addUnit(1, 210, L"Decagrams", L"dag");
-        addUnit(1, 211, L"Hectograms", L"hg");
-        addUnit(1, 200, L"Kilograms", L"kg");
-        addUnit(1, 203, L"Metric tons", L"t");
-        addUnit(1, 205, L"Ounces", L"oz");
-        addUnit(1, 204, L"Pounds", L"lb");
-        addUnit(1, 206, L"Stones", L"st");
-        addUnit(1, 212, L"Short tons", L"short ton");
+        // Weight units (category 1) - names are ARB keys for localization
+        addUnit(1, 207, L"unitNameCarat", L"unitAbbreviationCarat");
+        addUnit(1, 202, L"unitNameMilligram", L"unitAbbreviationMilligram");
+        addUnit(1, 208, L"unitNameCentigram", L"unitAbbreviationCentigram");
+        addUnit(1, 209, L"unitNameDecigram", L"unitAbbreviationDecigram");
+        addUnit(1, 201, L"unitNameGram", L"unitAbbreviationGram");
+        addUnit(1, 210, L"unitNameDecagram", L"unitAbbreviationDecagram");
+        addUnit(1, 211, L"unitNameHectogram", L"unitAbbreviationHectogram");
+        addUnit(1, 200, L"unitNameKilogram", L"unitAbbreviationKilogram");
+        addUnit(1, 203, L"unitNameTonne", L"unitAbbreviationTonne");
+        addUnit(1, 205, L"unitNameOunce", L"unitAbbreviationOunce");
+        addUnit(1, 204, L"unitNamePound", L"unitAbbreviationPound");
+        addUnit(1, 206, L"unitNameStone", L"unitAbbreviationStone");
+        addUnit(1, 212, L"unitNameShortTon", L"unitAbbreviationShortTon");
 
         // Whimsical units (at the end)
-        addUnit(1, 280, L"Snowflakes", L"snowflake", true);       // Very light weight
-        addUnit(1, 281, L"Soccer balls", L"soccer ball", true);   // Sports equipment weight
-        addUnit(1, 282, L"Elephants", L"elephant", true);         // Large animal weight
-        addUnit(1, 283, L"Whales", L"whale", true);               // Very large animal weight
+        addUnit(1, 280, L"unitNameSnowflake", L"unitAbbreviationSnowflake", true);
+        addUnit(1, 281, L"unitNameSoccerBall", L"unitAbbreviationSoccerBall", true);
+        addUnit(1, 282, L"unitNameElephant", L"unitAbbreviationElephant", true);
+        addUnit(1, 283, L"unitNameWhale", L"unitAbbreviationWhale", true);
 
         // Use automatic bidirectional conversion based on factors to kilograms (base unit)
         std::vector<std::pair<int, double>> weightFactors;
@@ -1262,10 +1270,10 @@ private:
     }
 
     void initTemperatureUnits() {
-        // Temperature units (category 2) - Reordered to match source
-        addUnit(2, 300, L"Celsius", L"°C");
-        addUnit(2, 301, L"Fahrenheit", L"°F");
-        addUnit(2, 302, L"Kelvin", L"K");
+        // Temperature units (category 2) - names are ARB keys for localization
+        addUnit(2, 300, L"unitNameDegreesCelsius", L"unitAbbreviationDegreesCelsius");
+        addUnit(2, 301, L"unitNameDegreesFahrenheit", L"unitAbbreviationDegreesFahrenheit");
+        addUnit(2, 302, L"unitNameKelvin", L"unitAbbreviationKelvin");
 
         // Temperature conversions are special (offset-based)
         addRatio(300, 300, 1.0, 0.0, false);  // C to C: C = C * 1.0 + 0.0
@@ -1280,20 +1288,20 @@ private:
     }
 
     void initEnergyUnits() {
-        // Energy units (category 3) - Reordered to match source
-        addUnit(3, 406, L"Electronvolts", L"eV");
-        addUnit(3, 400, L"Joules", L"J");
-        addUnit(3, 401, L"Kilojoules", L"kJ");
-        addUnit(3, 402, L"Calories", L"cal");
-        addUnit(3, 403, L"Kilocalories", L"kcal");
-        addUnit(3, 408, L"Foot-pounds", L"ft-lb");
-        addUnit(3, 407, L"British thermal units", L"BTU");
-        addUnit(3, 405, L"Kilowatt-hours", L"kWh");
+        // Energy units (category 3) - names are ARB keys for localization
+        addUnit(3, 406, L"unitNameElectronVolt", L"unitAbbreviationElectronVolt");
+        addUnit(3, 400, L"unitNameJoule", L"unitAbbreviationJoule");
+        addUnit(3, 401, L"unitNameKilojoule", L"unitAbbreviationKilojoule");
+        addUnit(3, 402, L"unitNameCalorie", L"unitAbbreviationCalorie");
+        addUnit(3, 403, L"unitNameKilocalorie", L"unitAbbreviationKilocalorie");
+        addUnit(3, 408, L"unitNameFootPound", L"unitAbbreviationFootPound");
+        addUnit(3, 407, L"unitNameBritishThermalUnit", L"unitAbbreviationBritishThermalUnit");
+        addUnit(3, 405, L"unitNameKilowatthour", L"unitAbbreviationKilowatthour");
 
         // Whimsical units (at the end)
-        addUnit(3, 480, L"Batteries", L"battery", true);         // AA battery energy
-        addUnit(3, 481, L"Bananas", L"banana", true);            // Food energy
-        addUnit(3, 482, L"Slices of cake", L"slice of cake", true); // Dessert energy
+        addUnit(3, 480, L"unitNameBattery", L"unitAbbreviationBattery", true);
+        addUnit(3, 481, L"unitNameBanana", L"unitAbbreviationBanana", true);
+        addUnit(3, 482, L"unitNameSliceOfCake", L"unitAbbreviationSliceOfCake", true);
 
         // Use automatic bidirectional conversion based on factors to Joules (base unit)
         // Factors are relative to Joules: 1 J = 1.0, etc.
@@ -1313,24 +1321,24 @@ private:
     }
 
     void initAreaUnits() {
-        // Area units (category 4) - Reordered to match source
-        addUnit(4, 509, L"Square millimeters", L"mm²");
-        addUnit(4, 502, L"Square centimeters", L"cm²");
-        addUnit(4, 500, L"Square meters", L"m²");
-        addUnit(4, 503, L"Hectares", L"ha");
-        addUnit(4, 501, L"Square kilometers", L"km²");
-        addUnit(4, 507, L"Square inches", L"in²");
-        addUnit(4, 506, L"Square feet", L"ft²");
-        addUnit(4, 505, L"Square yards", L"yd²");
-        addUnit(4, 508, L"Acres", L"ac");
-        addUnit(4, 504, L"Square miles", L"mi²");
+        // Area units (category 4) - names are ARB keys for localization
+        addUnit(4, 509, L"unitNameSquareMillimeter", L"unitAbbreviationSquareMillimeter");
+        addUnit(4, 502, L"unitNameSquareCentimeter", L"unitAbbreviationSquareCentimeter");
+        addUnit(4, 500, L"unitNameSquareMeter", L"unitAbbreviationSquareMeter");
+        addUnit(4, 503, L"unitNameHectare", L"unitAbbreviationHectare");
+        addUnit(4, 501, L"unitNameSquareKilometer", L"unitAbbreviationSquareKilometer");
+        addUnit(4, 507, L"unitNameSquareInch", L"unitAbbreviationSquareInch");
+        addUnit(4, 506, L"unitNameSquareFoot", L"unitAbbreviationSquareFoot");
+        addUnit(4, 505, L"unitNameSquareYard", L"unitAbbreviationSquareYard");
+        addUnit(4, 508, L"unitNameAcre", L"unitAbbreviationAcre");
+        addUnit(4, 504, L"unitNameSquareMile", L"unitAbbreviationSquareMile");
 
         // Whimsical units (at the end)
-        addUnit(4, 580, L"Hands", L"hand", true);              // Small area unit
-        addUnit(4, 581, L"Papers", L"paper", true);             // Paper sheet area
-        addUnit(4, 582, L"Soccer fields", L"soccer field", true); // Sports field area
-        addUnit(4, 583, L"Castles", L"castle", true);           // Large building area
-        addUnit(4, 584, L"Pyeong", L"pyeong", true);           // Korean/Japanese floor area
+        addUnit(4, 580, L"unitNameHand", L"unitAbbreviationHand", true);
+        addUnit(4, 581, L"unitNamePaper", L"unitAbbreviationPaper", true);
+        addUnit(4, 582, L"unitNameSoccerField", L"unitAbbreviationSoccerField", true);
+        addUnit(4, 583, L"unitNameCastle", L"unitAbbreviationCastle", true);
+        addUnit(4, 584, L"unitNamePyeong", L"unitAbbreviationPyeong", true);
 
         // Use automatic bidirectional conversion (factors to square meters as base)
         std::vector<std::pair<int, double>> areaFactors;
@@ -1353,19 +1361,19 @@ private:
     }
 
     void initSpeedUnits() {
-        // Speed units (category 5) - Reordered to match source
-        addUnit(5, 606, L"Centimeters per second", L"cm/s");
-        addUnit(5, 600, L"Meters per second", L"m/s");
-        addUnit(5, 601, L"Kilometers per hour", L"km/h");
-        addUnit(5, 603, L"Feet per second", L"ft/s");
-        addUnit(5, 602, L"Miles per hour", L"mph");
-        addUnit(5, 604, L"Knots", L"kn");
-        addUnit(5, 605, L"Mach", L"Ma");
+        // Speed units (category 5) - names are ARB keys for localization
+        addUnit(5, 606, L"unitNameCentimetersPerSecond", L"unitAbbreviationCentimetersPerSecond");
+        addUnit(5, 600, L"unitNameMetersPerSecond", L"unitAbbreviationMetersPerSecond");
+        addUnit(5, 601, L"unitNameKilometersPerHour", L"unitAbbreviationKilometersPerHour");
+        addUnit(5, 603, L"unitNameFeetPerSecond", L"unitAbbreviationFeetPerSecond");
+        addUnit(5, 602, L"unitNameMilesPerHour", L"unitAbbreviationMilesPerHour");
+        addUnit(5, 604, L"unitNameKnot", L"unitAbbreviationKnot");
+        addUnit(5, 605, L"unitNameMach", L"unitAbbreviationMach");
 
         // Whimsical units (at the end)
-        addUnit(5, 680, L"Turtles", L"turtle", true);            // Slow creature speed
-        addUnit(5, 681, L"Horses", L"horse", true);              // Animal galloping speed
-        addUnit(5, 682, L"Jets", L"jet", true);                  // Aircraft speed
+        addUnit(5, 680, L"unitNameTurtle", L"unitAbbreviationTurtle", true);
+        addUnit(5, 681, L"unitNameHorse", L"unitAbbreviationHorse", true);
+        addUnit(5, 682, L"unitNameJet", L"unitAbbreviationJet", true);
 
         // Use automatic bidirectional conversion (factors to m/s as base)
         // Factors are from original Windows Calculator code (m/s = 100 as base)
@@ -1384,15 +1392,15 @@ private:
     }
 
     void initTimeUnits() {
-        // Time units (category 6) - Reordered to match source
-        addUnit(6, 702, L"Microseconds", L"μs");
-        addUnit(6, 701, L"Milliseconds", L"ms");
-        addUnit(6, 700, L"Seconds", L"s");
-        addUnit(6, 704, L"Minutes", L"min");
-        addUnit(6, 705, L"Hours", L"h");
-        addUnit(6, 706, L"Days", L"d");
-        addUnit(6, 707, L"Weeks", L"wk");
-        addUnit(6, 708, L"Years", L"yr");
+        // Time units (category 6) - names are ARB keys for localization
+        addUnit(6, 702, L"unitNameMicrosecond", L"unitAbbreviationMicrosecond");
+        addUnit(6, 701, L"unitNameMillisecond", L"unitAbbreviationMillisecond");
+        addUnit(6, 700, L"unitNameSecond", L"unitAbbreviationSecond");
+        addUnit(6, 704, L"unitNameMinute", L"unitAbbreviationMinute");
+        addUnit(6, 705, L"unitNameHour", L"unitAbbreviationHour");
+        addUnit(6, 706, L"unitNameDay", L"unitAbbreviationDay");
+        addUnit(6, 707, L"unitNameWeek", L"unitAbbreviationWeek");
+        addUnit(6, 708, L"unitNameYear", L"unitAbbreviationYear");
 
         // Use automatic bidirectional conversion (factors to seconds as base)
         std::vector<std::pair<int, double>> timeFactors;
@@ -1408,17 +1416,17 @@ private:
     }
 
     void initPowerUnits() {
-        // Power units (category 7) - Reordered to match source
-        addUnit(7, 800, L"Watts", L"W");
-        addUnit(7, 801, L"Kilowatts", L"kW");
-        addUnit(7, 803, L"Horsepower (US)", L"hp");
-        addUnit(7, 805, L"Foot-pounds/minute", L"ft-lb/min");
-        addUnit(7, 804, L"BTU/minute", L"BTU/min");
+        // Power units (category 7) - names are ARB keys for localization
+        addUnit(7, 800, L"unitNameWatt", L"unitAbbreviationWatt");
+        addUnit(7, 801, L"unitNameKilowatt", L"unitAbbreviationKilowatt");
+        addUnit(7, 803, L"unitNameHorsepower", L"unitAbbreviationHorsepower");
+        addUnit(7, 805, L"unitNameFootPoundPerMinute", L"unitAbbreviationFootPoundPerMinute");
+        addUnit(7, 804, L"unitNameBTUPerMinute", L"unitAbbreviationBTUPerMinute");
 
         // Whimsical units (at the end)
-        addUnit(7, 780, L"Light bulbs", L"light bulb", true);     // Household lighting
-        addUnit(7, 781, L"Horses", L"horse", true);               // Animal power
-        addUnit(7, 782, L"Train engines", L"train engine", true); // Locomotive power
+        addUnit(7, 780, L"unitNameLightBulb", L"unitAbbreviationLightBulb", true);
+        addUnit(7, 781, L"unitNameHorse", L"unitAbbreviationHorse", true);
+        addUnit(7, 782, L"unitNameTrainEngine", L"unitAbbreviationTrainEngine", true);
 
         // Use automatic bidirectional conversion (factors to Watts as base)
         std::vector<std::pair<int, double>> powerFactors;
@@ -1434,47 +1442,47 @@ private:
     }
 
     void initDataUnits() {
-        // Data units (category 8) - Reordered to user's specification
-        addUnit(8, 900, L"Bits", L"b");
-        addUnit(8, 899, L"Nibbles", L"Nibble");
-        addUnit(8, 901, L"Bytes", L"B");
-        addUnit(8, 906, L"Kilobits", L"Kb");
-        addUnit(8, 907, L"Kibibits", L"Kib");
-        addUnit(8, 896, L"Kilobytes", L"KB");
-        addUnit(8, 897, L"Kibibytes", L"KiB");
-        addUnit(8, 910, L"Megabits", L"Mb");
-        addUnit(8, 911, L"Mebibits", L"Mib");
-        addUnit(8, 902, L"Megabytes", L"MB");
-        addUnit(8, 908, L"Mebibytes", L"MiB");
-        addUnit(8, 912, L"Gigabits", L"Gb");
-        addUnit(8, 909, L"Gibibits", L"Gib");
-        addUnit(8, 903, L"Gigabytes", L"GB");
-        addUnit(8, 913, L"Gibibytes", L"GiB");
-        addUnit(8, 914, L"Terabits", L"Tb");
-        addUnit(8, 915, L"Tebibits", L"Tib");
-        addUnit(8, 904, L"Terabytes", L"TB");
-        addUnit(8, 916, L"Tebibytes", L"TiB");
-        addUnit(8, 917, L"Petabits", L"Pb");
-        addUnit(8, 918, L"Pebibits", L"Pib");
-        addUnit(8, 905, L"Petabytes", L"PB");
-        addUnit(8, 919, L"Pebibytes", L"PiB");
-        addUnit(8, 920, L"Exabits", L"Eb");
-        addUnit(8, 921, L"Exbibits", L"Eib");
-        addUnit(8, 922, L"Exabytes", L"EB");
-        addUnit(8, 923, L"Exbibytes", L"EiB");
-        addUnit(8, 924, L"Zetabits", L"Zb");
-        addUnit(8, 925, L"Zebibits", L"Zib");
-        addUnit(8, 926, L"Zetabytes", L"ZB");
-        addUnit(8, 927, L"Zebibytes", L"ZiB");
-        addUnit(8, 928, L"Yottabits", L"Yb");
-        addUnit(8, 929, L"Yobibits", L"Yib");
-        addUnit(8, 930, L"Yottabytes", L"YB");
-        addUnit(8, 931, L"Yobibytes", L"YiB");
+        // Data units (category 8) - names are ARB keys for localization
+        addUnit(8, 900, L"unitNameBit", L"unitAbbreviationBit");
+        addUnit(8, 899, L"unitNameNibble", L"unitAbbreviationNibble");
+        addUnit(8, 901, L"unitNameByte", L"unitAbbreviationByte");
+        addUnit(8, 906, L"unitNameKilobit", L"unitAbbreviationKilobit");
+        addUnit(8, 907, L"unitNameKibibits", L"unitAbbreviationKibibits");
+        addUnit(8, 896, L"unitNameKilobyte", L"unitAbbreviationKilobyte");
+        addUnit(8, 897, L"unitNameKibibytes", L"unitAbbreviationKibibytes");
+        addUnit(8, 910, L"unitNameMegabit", L"unitAbbreviationMegabit");
+        addUnit(8, 911, L"unitNameMebibits", L"unitAbbreviationMebibits");
+        addUnit(8, 902, L"unitNameMegabyte", L"unitAbbreviationMegabyte");
+        addUnit(8, 908, L"unitNameMebibytes", L"unitAbbreviationMebibytes");
+        addUnit(8, 912, L"unitNameGigabit", L"unitAbbreviationGigabit");
+        addUnit(8, 909, L"unitNameGibibits", L"unitAbbreviationGibibits");
+        addUnit(8, 903, L"unitNameGigabyte", L"unitAbbreviationGigabyte");
+        addUnit(8, 913, L"unitNameGibibytes", L"unitAbbreviationGibibytes");
+        addUnit(8, 914, L"unitNameTerabit", L"unitAbbreviationTerabit");
+        addUnit(8, 915, L"unitNameTebibits", L"unitAbbreviationTebibits");
+        addUnit(8, 904, L"unitNameTerabyte", L"unitAbbreviationTerabyte");
+        addUnit(8, 916, L"unitNameTebibytes", L"unitAbbreviationTebibytes");
+        addUnit(8, 917, L"unitNamePetabit", L"unitAbbreviationPetabit");
+        addUnit(8, 918, L"unitNamePebibits", L"unitAbbreviationPebibits");
+        addUnit(8, 905, L"unitNamePetabyte", L"unitAbbreviationPetabyte");
+        addUnit(8, 919, L"unitNamePebibytes", L"unitAbbreviationPebibytes");
+        addUnit(8, 920, L"unitNameExabit", L"unitAbbreviationExabit");
+        addUnit(8, 921, L"unitNameExbibits", L"unitAbbreviationExbibits");
+        addUnit(8, 922, L"unitNameExabyte", L"unitAbbreviationExabyte");
+        addUnit(8, 923, L"unitNameExbibytes", L"unitAbbreviationExbibytes");
+        addUnit(8, 924, L"unitNameZetabit", L"unitAbbreviationZetabit");
+        addUnit(8, 925, L"unitNameZebibits", L"unitAbbreviationZebibits");
+        addUnit(8, 926, L"unitNameZetabyte", L"unitAbbreviationZetabyte");
+        addUnit(8, 927, L"unitNameZebibytes", L"unitAbbreviationZebibytes");
+        addUnit(8, 928, L"unitNameYottabit", L"unitAbbreviationYottabit");
+        addUnit(8, 929, L"unitNameYobibits", L"unitAbbreviationYobibits");
+        addUnit(8, 930, L"unitNameYottabyte", L"unitAbbreviationYottabyte");
+        addUnit(8, 931, L"unitNameYobibytes", L"unitAbbreviationYobibytes");
 
         // Whimsical units (at the end)
-        addUnit(8, 880, L"Floppy disks", L"floppy disk", true);   // Legacy storage
-        addUnit(8, 881, L"CDs", L"CD", true);                     // Optical media
-        addUnit(8, 882, L"DVDs", L"DVD", true);                   // Optical storage
+        addUnit(8, 880, L"unitNameFloppyDisk", L"unitAbbreviationFloppyDisk", true);
+        addUnit(8, 881, L"unitNameCD", L"unitAbbreviationCD", true);
+        addUnit(8, 882, L"unitNameDVD", L"unitAbbreviationDVD", true);
 
         // Use automatic bidirectional conversion based on factors to Megabytes (base unit for display)
         // Factors are relative to Megabytes: 1 MB = 1.0, etc.
@@ -1521,13 +1529,13 @@ private:
     }
 
     void initPressureUnits() {
-        // Pressure units (category 9) - Reordered to match source
-        addUnit(9, 1003, L"Atmospheres", L"atm");
-        addUnit(9, 1002, L"Bars", L"bar");
-        addUnit(9, 1001, L"Kilopascals", L"kPa");
-        addUnit(9, 1005, L"Millimeters of mercury", L"mmHg");
-        addUnit(9, 1000, L"Pascals", L"Pa");
-        addUnit(9, 1004, L"Pounds per square inch", L"psi");
+        // Pressure units (category 9) - names are ARB keys for localization
+        addUnit(9, 1003, L"unitNameAtmosphere", L"unitAbbreviationAtmosphere");
+        addUnit(9, 1002, L"unitNameBar", L"unitAbbreviationBar");
+        addUnit(9, 1001, L"unitNameKiloPascal", L"unitAbbreviationKiloPascal");
+        addUnit(9, 1005, L"unitNameMillimeterOfMercury", L"unitAbbreviationMillimeterOfMercury");
+        addUnit(9, 1000, L"unitNamePascal", L"unitAbbreviationPascal");
+        addUnit(9, 1004, L"unitNamePSI", L"unitAbbreviationPSI");
 
         // Use automatic bidirectional conversion based on factors to Pascals (base unit)
         // Factors are relative to Pascals: 1 Pa = 1.0
@@ -1542,49 +1550,49 @@ private:
     }
 
     void initAngleUnits() {
-        // Angle units (category 10) - Reordered to user's specification
-        addUnit(10, 1100, L"Degrees", L"°");
-        addUnit(10, 1101, L"Radians", L"rad");
-        addUnit(10, 1102, L"Gradians", L"grad");
+        // Angle units (category 10) - names are ARB keys for localization
+        addUnit(10, 1100, L"unitNameDegree", L"unitAbbreviationDegree");
+        addUnit(10, 1101, L"unitNameRadian", L"unitAbbreviationRadian");
+        addUnit(10, 1102, L"unitNameGradian", L"unitAbbreviationGradian");
 
         addRatio(1100, 1101, 0.0174533);
         addRatio(1100, 1102, 1.11111);
     }
 
     void initVolumeUnits() {
-        // Volume units (category 11) - Reordered to user's specification
+        // Volume units (category 11) - names are ARB keys for localization
         // Metric units first
-        addUnit(11, 1201, L"Milliliters", L"mL");
-        addUnit(11, 1203, L"Cubic centimeters", L"cm³");
-        addUnit(11, 1200, L"Liters", L"L");
-        addUnit(11, 1202, L"Cubic meters", L"m³");
+        addUnit(11, 1201, L"unitNameMilliliter", L"unitAbbreviationMilliliter", 1);
+        addUnit(11, 1203, L"unitNameCubicCentimeter", L"unitAbbreviationCubicCentimeter", 2);
+        addUnit(11, 1200, L"unitNameLiter", L"unitAbbreviationLiter", 3);
+        addUnit(11, 1202, L"unitNameCubicMeter", L"unitAbbreviationCubicMeter", 4);
 
         // US customary units (cooking measures)
-        addUnit(11, 1210, L"Teaspoons (US)", L"tsp");
-        addUnit(11, 1209, L"Tablespoons (US)", L"tbsp");
-        addUnit(11, 1208, L"Fluid ounces (US)", L"fl oz");
-        addUnit(11, 1207, L"Cups (US)", L"cup");
-        addUnit(11, 1206, L"Pints (US)", L"pt");
-        addUnit(11, 1205, L"Quarts (US)", L"qt");
-        addUnit(11, 1204, L"Gallons (US)", L"gal");
+        addUnit(11, 1210, L"unitNameTeaspoonUS", L"unitAbbreviationTeaspoonUS", 5);
+        addUnit(11, 1209, L"unitNameTablespoonUS", L"unitAbbreviationTablespoonUS", 6);
+        addUnit(11, 1208, L"unitNameFluidOunceUS", L"unitAbbreviationFluidOunceUS", 7);
+        addUnit(11, 1207, L"unitNameCupUS", L"unitAbbreviationCupUS", 8);
+        addUnit(11, 1206, L"unitNamePintUS", L"unitAbbreviationPintUS", 9);
+        addUnit(11, 1205, L"unitNameQuartUS", L"unitAbbreviationQuartUS", 10);
+        addUnit(11, 1204, L"unitNameGallonUS", L"unitAbbreviationGallonUS", 11);
 
         // US customary units (cubic measures)
-        addUnit(11, 1213, L"Cubic inches", L"in³");
-        addUnit(11, 1212, L"Cubic feet", L"ft³");
-        addUnit(11, 1214, L"Cubic yards", L"yd³");
+        addUnit(11, 1213, L"unitNameCubicInch", L"unitAbbreviationCubicInch", 12);
+        addUnit(11, 1212, L"unitNameCubicFoot", L"unitAbbreviationCubicFoot", 13);
+        addUnit(11, 1214, L"unitNameCubicYard", L"unitAbbreviationCubicYard", 14);
 
         // UK imperial units
-        addUnit(11, 1216, L"Teaspoons (UK)", L"tsp");
-        addUnit(11, 1217, L"Tablespoons (UK)", L"tbsp");
-        addUnit(11, 1218, L"Fluid ounces (UK)", L"fl oz");
-        addUnit(11, 1219, L"Pints (UK)", L"pt");
-        addUnit(11, 1223, L"Quarts (UK)", L"qt");
-        addUnit(11, 1224, L"Gallons (UK)", L"gal");
+        addUnit(11, 1216, L"unitNameTeaspoonUK", L"unitAbbreviationTeaspoonUK", 15);
+        addUnit(11, 1217, L"unitNameTablespoonUK", L"unitAbbreviationTablespoonUK", 16);
+        addUnit(11, 1218, L"unitNameFluidOunceUK", L"unitAbbreviationFluidOunceUK", 17);
+        addUnit(11, 1219, L"unitNamePintUK", L"unitAbbreviationPintUK", 18);
+        addUnit(11, 1223, L"unitNameQuartUK", L"unitAbbreviationQuartUK", 19);
+        addUnit(11, 1224, L"unitNameGallonUK", L"unitAbbreviationGallonUK", 20);
 
         // Whimsical units (at the end)
-        addUnit(11, 1220, L"Coffee cups", L"coffee cup", true);     // Small cooking volume
-        addUnit(11, 1221, L"Bathtubs", L"bathtub", true);             // Large volume
-        addUnit(11, 1222, L"Swimming pools", L"pool", true);          // Very large volume
+        addUnit(11, 1220, L"unitNameCoffeeCup", L"unitAbbreviationCoffeeCup", 21, true);
+        addUnit(11, 1221, L"unitNameBathtub", L"unitAbbreviationBathtub", 22, true);
+        addUnit(11, 1222, L"unitNameSwimmingPool", L"unitAbbreviationSwimmingPool", 23, true);
 
         // Use automatic bidirectional conversion based on factors to cubic centimeters (base unit)
         // Factors are from original Windows Calculator code (cm³ = 1 as base)
@@ -1650,6 +1658,10 @@ struct UnitConverterInstance {
     int currentCategoryId = -1;
     int fromUnitId = -1;
     int toUnitId = -1;
+    std::unordered_map<int, int> unitOrderMap; // Map unit ID to order (weight)
+    std::unordered_map<int, std::wstring> unitAccessibleNameMap; // Map unit ID to accessible name
+    std::unordered_map<int, bool> unitIsConversionSourceMap; // Map unit ID to isConversionSource
+    std::unordered_map<int, bool> unitIsConversionTargetMap; // Map unit ID to isConversionTarget
 };
 
 // ============================================================================
@@ -1675,6 +1687,15 @@ UnitConverterInstance* unit_converter_create(void) {
         instance->currentUnits = units;
         instance->fromUnitId = fromUnit.id;
         instance->toUnitId = toUnit.id;
+        
+        // Populate unit property maps
+        for (const auto& unit : instance->currentUnits) {
+            // For now, we'll set order based on the index in the vector
+            instance->unitOrderMap[unit.id] = static_cast<int>(&unit - &instance->currentUnits[0]);
+            instance->unitAccessibleNameMap[unit.id] = unit.name;
+            instance->unitIsConversionSourceMap[unit.id] = unit.isConversionSource;
+            instance->unitIsConversionTargetMap[unit.id] = unit.isConversionTarget;
+        }
     }
 
     return instance;
@@ -1717,6 +1738,20 @@ void unit_converter_set_category(UnitConverterInstance* instance, int category_i
             instance->currentUnits = units;
             instance->fromUnitId = fromUnit.id;
             instance->toUnitId = toUnit.id;
+            
+            // Clear and repopulate unit property maps
+            instance->unitOrderMap.clear();
+            instance->unitAccessibleNameMap.clear();
+            instance->unitIsConversionSourceMap.clear();
+            instance->unitIsConversionTargetMap.clear();
+            
+            for (const auto& unit : instance->currentUnits) {
+                // For now, we'll set order based on the index in the vector
+                instance->unitOrderMap[unit.id] = static_cast<int>(&unit - &instance->currentUnits[0]);
+                instance->unitAccessibleNameMap[unit.id] = unit.name;
+                instance->unitIsConversionSourceMap[unit.id] = unit.isConversionSource;
+                instance->unitIsConversionTargetMap[unit.id] = unit.isConversionTarget;
+            }
             break;
         }
     }
@@ -1766,6 +1801,54 @@ int unit_converter_is_unit_whimsical(UnitConverterInstance* instance, int index)
         return 0;
     }
     return instance->currentUnits[index].isWhimsical ? 1 : 0;
+}
+
+int unit_converter_get_unit_order(UnitConverterInstance* instance, int index) {
+    if (!instance || index < 0 || index >= static_cast<int>(instance->currentUnits.size())) {
+        return -1;
+    }
+    int unitId = instance->currentUnits[index].id;
+    if (instance->unitOrderMap.find(unitId) != instance->unitOrderMap.end()) {
+        return instance->unitOrderMap[unitId];
+    }
+    return index; // Fallback to index if order not found
+}
+
+int unit_converter_get_unit_accessible_name(UnitConverterInstance* instance, int index, char* buffer, int buffer_size) {
+    if (!instance || index < 0 || index >= static_cast<int>(instance->currentUnits.size())) {
+        return -1;
+    }
+    int unitId = instance->currentUnits[index].id;
+    std::wstring accessibleName;
+    if (instance->unitAccessibleNameMap.find(unitId) != instance->unitAccessibleNameMap.end()) {
+        accessibleName = instance->unitAccessibleNameMap[unitId];
+    } else {
+        accessibleName = instance->currentUnits[index].name; // Fallback to name
+    }
+    std::string utf8 = wstring_to_utf8(accessibleName);
+    return copy_to_buffer(utf8, buffer, buffer_size);
+}
+
+int unit_converter_is_unit_conversion_source(UnitConverterInstance* instance, int index) {
+    if (!instance || index < 0 || index >= static_cast<int>(instance->currentUnits.size())) {
+        return 0;
+    }
+    int unitId = instance->currentUnits[index].id;
+    if (instance->unitIsConversionSourceMap.find(unitId) != instance->unitIsConversionSourceMap.end()) {
+        return instance->unitIsConversionSourceMap[unitId] ? 1 : 0;
+    }
+    return instance->currentUnits[index].isConversionSource ? 1 : 0; // Fallback to unit property
+}
+
+int unit_converter_is_unit_conversion_target(UnitConverterInstance* instance, int index) {
+    if (!instance || index < 0 || index >= static_cast<int>(instance->currentUnits.size())) {
+        return 0;
+    }
+    int unitId = instance->currentUnits[index].id;
+    if (instance->unitIsConversionTargetMap.find(unitId) != instance->unitIsConversionTargetMap.end()) {
+        return instance->unitIsConversionTargetMap[unitId] ? 1 : 0;
+    }
+    return instance->currentUnits[index].isConversionTarget ? 1 : 0; // Fallback to unit property
 }
 
 void unit_converter_set_from_unit(UnitConverterInstance* instance, int unit_id) {

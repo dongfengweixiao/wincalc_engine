@@ -4,6 +4,11 @@
 // ignore_for_file: type=lint, unused_import
 import 'dart:ffi' as ffi;
 
+// Localizations for unit converter
+export 'l10n/generated/wincalc_localizations.dart';
+// Locale-aware unit converter wrapper
+export 'src/unit_converter.dart';
+
 /// Function for FFI binding (ffigen can't handle macro functions)
 @ffi.Native<CalculatorCommand Function(ffi.Int)>()
 external int calc_cmd_binpos(int n);
@@ -556,6 +561,39 @@ external int unit_converter_get_unit_id(
 
 @ffi.Native<ffi.Int Function(ffi.Pointer<UnitConverterInstance>, ffi.Int)>()
 external int unit_converter_is_unit_whimsical(
+  ffi.Pointer<UnitConverterInstance> instance,
+  int index,
+);
+
+@ffi.Native<ffi.Int Function(ffi.Pointer<UnitConverterInstance>, ffi.Int)>()
+external int unit_converter_get_unit_order(
+  ffi.Pointer<UnitConverterInstance> instance,
+  int index,
+);
+
+@ffi.Native<
+  ffi.Int Function(
+    ffi.Pointer<UnitConverterInstance>,
+    ffi.Int,
+    ffi.Pointer<ffi.Char>,
+    ffi.Int,
+  )
+>()
+external int unit_converter_get_unit_accessible_name(
+  ffi.Pointer<UnitConverterInstance> instance,
+  int index,
+  ffi.Pointer<ffi.Char> buffer,
+  int buffer_size,
+);
+
+@ffi.Native<ffi.Int Function(ffi.Pointer<UnitConverterInstance>, ffi.Int)>()
+external int unit_converter_is_unit_conversion_source(
+  ffi.Pointer<UnitConverterInstance> instance,
+  int index,
+);
+
+@ffi.Native<ffi.Int Function(ffi.Pointer<UnitConverterInstance>, ffi.Int)>()
+external int unit_converter_is_unit_conversion_target(
   ffi.Pointer<UnitConverterInstance> instance,
   int index,
 );

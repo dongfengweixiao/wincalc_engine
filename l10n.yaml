@@ -1,0 +1,6 @@
+arb-dir: lib/l10n
+template-arb-file: intl_en.arb
+output-class: WincalcLocalizations
+output-localization-file: wincalc_localizations.dart
+output-dir: lib/l10n/generated
+nullable-getter: false
