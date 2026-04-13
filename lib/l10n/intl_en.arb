@@ -1,0 +1,1355 @@
+{
+  "@@locale": "en",
+  "categoryNameAngle": "Angle",
+  "@categoryNameAngle": {
+    "description": "Localized string for categoryNameAngle"
+  },
+  "categoryNameAngleAccessKey": "AN",
+  "@categoryNameAngleAccessKey": {
+    "description": "Localized string for categoryNameAngleAccessKey"
+  },
+  "categoryNameArea": "Area",
+  "@categoryNameArea": {
+    "description": "Localized string for categoryNameArea"
+  },
+  "categoryNameAreaAccessKey": "AR",
+  "@categoryNameAreaAccessKey": {
+    "description": "Localized string for categoryNameAreaAccessKey"
+  },
+  "categoryNameCurrency": "Currency",
+  "@categoryNameCurrency": {
+    "description": "Localized string for categoryNameCurrency"
+  },
+  "categoryNameCurrencyAccessKey": "C",
+  "@categoryNameCurrencyAccessKey": {
+    "description": "Localized string for categoryNameCurrencyAccessKey"
+  },
+  "categoryNameData": "Data",
+  "@categoryNameData": {
+    "description": "Localized string for categoryNameData"
+  },
+  "categoryNameDataAccessKey": "D",
+  "@categoryNameDataAccessKey": {
+    "description": "Localized string for categoryNameDataAccessKey"
+  },
+  "categoryNameEnergy": "Energy",
+  "@categoryNameEnergy": {
+    "description": "Localized string for categoryNameEnergy"
+  },
+  "categoryNameEnergyAccessKey": "E",
+  "@categoryNameEnergyAccessKey": {
+    "description": "Localized string for categoryNameEnergyAccessKey"
+  },
+  "categoryNameLength": "Length",
+  "@categoryNameLength": {
+    "description": "Localized string for categoryNameLength"
+  },
+  "categoryNameLengthAccessKey": "L",
+  "@categoryNameLengthAccessKey": {
+    "description": "Localized string for categoryNameLengthAccessKey"
+  },
+  "categoryNamePower": "Power",
+  "@categoryNamePower": {
+    "description": "Localized string for categoryNamePower"
+  },
+  "categoryNamePowerAccessKey": "PO",
+  "@categoryNamePowerAccessKey": {
+    "description": "Localized string for categoryNamePowerAccessKey"
+  },
+  "categoryNamePressure": "Pressure",
+  "@categoryNamePressure": {
+    "description": "Localized string for categoryNamePressure"
+  },
+  "categoryNamePressureAccessKey": "PR",
+  "@categoryNamePressureAccessKey": {
+    "description": "Localized string for categoryNamePressureAccessKey"
+  },
+  "categoryNameSpeed": "Speed",
+  "@categoryNameSpeed": {
+    "description": "Localized string for categoryNameSpeed"
+  },
+  "categoryNameSpeedAccessKey": "S",
+  "@categoryNameSpeedAccessKey": {
+    "description": "Localized string for categoryNameSpeedAccessKey"
+  },
+  "categoryNameTemperature": "Temperature",
+  "@categoryNameTemperature": {
+    "description": "Localized string for categoryNameTemperature"
+  },
+  "categoryNameTemperatureAccessKey": "TE",
+  "@categoryNameTemperatureAccessKey": {
+    "description": "Localized string for categoryNameTemperatureAccessKey"
+  },
+  "categoryNameTime": "Time",
+  "@categoryNameTime": {
+    "description": "Localized string for categoryNameTime"
+  },
+  "categoryNameTimeAccessKey": "TI",
+  "@categoryNameTimeAccessKey": {
+    "description": "Localized string for categoryNameTimeAccessKey"
+  },
+  "categoryNameVolume": "Volume",
+  "@categoryNameVolume": {
+    "description": "Localized string for categoryNameVolume"
+  },
+  "categoryNameVolumeAccessKey": "V",
+  "@categoryNameVolumeAccessKey": {
+    "description": "Localized string for categoryNameVolumeAccessKey"
+  },
+  "categoryNameWeight": "Weight and mass",
+  "@categoryNameWeight": {
+    "description": "Localized string for categoryNameWeight"
+  },
+  "categoryNameWeightAccessKey": "W",
+  "@categoryNameWeightAccessKey": {
+    "description": "Localized string for categoryNameWeightAccessKey"
+  },
+  "unitAbbreviationAcre": "ac",
+  "@unitAbbreviationAcre": {
+    "description": "Localized string for unitAbbreviationAcre"
+  },
+  "unitAbbreviationAngstrom": "A",
+  "@unitAbbreviationAngstrom": {
+    "description": "Localized string for unitAbbreviationAngstrom"
+  },
+  "unitAbbreviationAtmosphere": "atm",
+  "@unitAbbreviationAtmosphere": {
+    "description": "Localized string for unitAbbreviationAtmosphere"
+  },
+  "unitAbbreviationBTUPerMinute": "BTU/min",
+  "@unitAbbreviationBTUPerMinute": {
+    "description": "Localized string for unitAbbreviationBTUPerMinute"
+  },
+  "unitAbbreviationBanana": "bananas",
+  "@unitAbbreviationBanana": {
+    "description": "Localized string for unitAbbreviationBanana"
+  },
+  "unitAbbreviationBar": "ba",
+  "@unitAbbreviationBar": {
+    "description": "Localized string for unitAbbreviationBar"
+  },
+  "unitAbbreviationBathtub": "bathtubs",
+  "@unitAbbreviationBathtub": {
+    "description": "Localized string for unitAbbreviationBathtub"
+  },
+  "unitAbbreviationBattery": "batteries",
+  "@unitAbbreviationBattery": {
+    "description": "Localized string for unitAbbreviationBattery"
+  },
+  "unitAbbreviationBit": "b",
+  "@unitAbbreviationBit": {
+    "description": "Localized string for unitAbbreviationBit"
+  },
+  "unitAbbreviationBritishThermalUnit": "BTU",
+  "@unitAbbreviationBritishThermalUnit": {
+    "description": "Localized string for unitAbbreviationBritishThermalUnit"
+  },
+  "unitAbbreviationByte": "B",
+  "@unitAbbreviationByte": {
+    "description": "Localized string for unitAbbreviationByte"
+  },
+  "unitAbbreviationCD": "CDs",
+  "@unitAbbreviationCD": {
+    "description": "Localized string for unitAbbreviationCD"
+  },
+  "unitAbbreviationCalorie": "cal",
+  "@unitAbbreviationCalorie": {
+    "description": "Localized string for unitAbbreviationCalorie"
+  },
+  "unitAbbreviationCarat": "CD",
+  "@unitAbbreviationCarat": {
+    "description": "Localized string for unitAbbreviationCarat"
+  },
+  "unitAbbreviationCastle": "castles",
+  "@unitAbbreviationCastle": {
+    "description": "Localized string for unitAbbreviationCastle"
+  },
+  "unitAbbreviationCentigram": "cg",
+  "@unitAbbreviationCentigram": {
+    "description": "Localized string for unitAbbreviationCentigram"
+  },
+  "unitAbbreviationCentimeter": "cm",
+  "@unitAbbreviationCentimeter": {
+    "description": "Localized string for unitAbbreviationCentimeter"
+  },
+  "unitAbbreviationCentimetersPerSecond": "cm/s",
+  "@unitAbbreviationCentimetersPerSecond": {
+    "description": "Localized string for unitAbbreviationCentimetersPerSecond"
+  },
+  "unitAbbreviationCoffeeCup": "coffee cups",
+  "@unitAbbreviationCoffeeCup": {
+    "description": "Localized string for unitAbbreviationCoffeeCup"
+  },
+  "unitAbbreviationCubicCentimeter": "cm³",
+  "@unitAbbreviationCubicCentimeter": {
+    "description": "Localized string for unitAbbreviationCubicCentimeter"
+  },
+  "unitAbbreviationCubicFoot": "ft³",
+  "@unitAbbreviationCubicFoot": {
+    "description": "Localized string for unitAbbreviationCubicFoot"
+  },
+  "unitAbbreviationCubicInch": "in³",
+  "@unitAbbreviationCubicInch": {
+    "description": "Localized string for unitAbbreviationCubicInch"
+  },
+  "unitAbbreviationCubicMeter": "m³",
+  "@unitAbbreviationCubicMeter": {
+    "description": "Localized string for unitAbbreviationCubicMeter"
+  },
+  "unitAbbreviationCubicYard": "yd³",
+  "@unitAbbreviationCubicYard": {
+    "description": "Localized string for unitAbbreviationCubicYard"
+  },
+  "unitAbbreviationCupUS": "cup (US)",
+  "@unitAbbreviationCupUS": {
+    "description": "Localized string for unitAbbreviationCupUS"
+  },
+  "unitAbbreviationDVD": "DVDs",
+  "@unitAbbreviationDVD": {
+    "description": "Localized string for unitAbbreviationDVD"
+  },
+  "unitAbbreviationDay": "d",
+  "@unitAbbreviationDay": {
+    "description": "Localized string for unitAbbreviationDay"
+  },
+  "unitAbbreviationDecagram": "dag",
+  "@unitAbbreviationDecagram": {
+    "description": "Localized string for unitAbbreviationDecagram"
+  },
+  "unitAbbreviationDecigram": "dg",
+  "@unitAbbreviationDecigram": {
+    "description": "Localized string for unitAbbreviationDecigram"
+  },
+  "unitAbbreviationDegree": "deg",
+  "@unitAbbreviationDegree": {
+    "description": "Localized string for unitAbbreviationDegree"
+  },
+  "unitAbbreviationDegreesCelsius": "°C",
+  "@unitAbbreviationDegreesCelsius": {
+    "description": "Localized string for unitAbbreviationDegreesCelsius"
+  },
+  "unitAbbreviationDegreesFahrenheit": "°F",
+  "@unitAbbreviationDegreesFahrenheit": {
+    "description": "Localized string for unitAbbreviationDegreesFahrenheit"
+  },
+  "unitAbbreviationElectronVolt": "eV",
+  "@unitAbbreviationElectronVolt": {
+    "description": "Localized string for unitAbbreviationElectronVolt"
+  },
+  "unitAbbreviationElephant": "elephants",
+  "@unitAbbreviationElephant": {
+    "description": "Localized string for unitAbbreviationElephant"
+  },
+  "unitAbbreviationExabits": "E",
+  "@unitAbbreviationExabits": {
+    "description": "Localized string for unitAbbreviationExabits"
+  },
+  "unitAbbreviationExabytes": "EB",
+  "@unitAbbreviationExabytes": {
+    "description": "Localized string for unitAbbreviationExabytes"
+  },
+  "unitAbbreviationExbibits": "Ei",
+  "@unitAbbreviationExbibits": {
+    "description": "Localized string for unitAbbreviationExbibits"
+  },
+  "unitAbbreviationExbibytes": "EiB",
+  "@unitAbbreviationExbibytes": {
+    "description": "Localized string for unitAbbreviationExbibytes"
+  },
+  "unitAbbreviationFeetPerSecond": "ft/s",
+  "@unitAbbreviationFeetPerSecond": {
+    "description": "Localized string for unitAbbreviationFeetPerSecond"
+  },
+  "unitAbbreviationFloppyDisk": "floppy disks",
+  "@unitAbbreviationFloppyDisk": {
+    "description": "Localized string for unitAbbreviationFloppyDisk"
+  },
+  "unitAbbreviationFluidOunceUK": "fl oz (UK)",
+  "@unitAbbreviationFluidOunceUK": {
+    "description": "Localized string for unitAbbreviationFluidOunceUK"
+  },
+  "unitAbbreviationFluidOunceUS": "fl oz (US)",
+  "@unitAbbreviationFluidOunceUS": {
+    "description": "Localized string for unitAbbreviationFluidOunceUS"
+  },
+  "unitAbbreviationFoot": "ft",
+  "@unitAbbreviationFoot": {
+    "description": "Localized string for unitAbbreviationFoot"
+  },
+  "unitAbbreviationFootPound": "ft•lb",
+  "@unitAbbreviationFootPound": {
+    "description": "Localized string for unitAbbreviationFootPound"
+  },
+  "unitAbbreviationFootPoundPerMinute": "ft•lb/min",
+  "@unitAbbreviationFootPoundPerMinute": {
+    "description": "Localized string for unitAbbreviationFootPoundPerMinute"
+  },
+  "unitAbbreviationGallonUK": "gal (UK)",
+  "@unitAbbreviationGallonUK": {
+    "description": "Localized string for unitAbbreviationGallonUK"
+  },
+  "unitAbbreviationGallonUS": "gal (US)",
+  "@unitAbbreviationGallonUS": {
+    "description": "Localized string for unitAbbreviationGallonUS"
+  },
+  "unitAbbreviationGibibits": "Gi",
+  "@unitAbbreviationGibibits": {
+    "description": "Localized string for unitAbbreviationGibibits"
+  },
+  "unitAbbreviationGibibytes": "GiB",
+  "@unitAbbreviationGibibytes": {
+    "description": "Localized string for unitAbbreviationGibibytes"
+  },
+  "unitAbbreviationGigabit": "Gb",
+  "@unitAbbreviationGigabit": {
+    "description": "Localized string for unitAbbreviationGigabit"
+  },
+  "unitAbbreviationGigabyte": "GB",
+  "@unitAbbreviationGigabyte": {
+    "description": "Localized string for unitAbbreviationGigabyte"
+  },
+  "unitAbbreviationGradian": "grad",
+  "@unitAbbreviationGradian": {
+    "description": "Localized string for unitAbbreviationGradian"
+  },
+  "unitAbbreviationGram": "g",
+  "@unitAbbreviationGram": {
+    "description": "Localized string for unitAbbreviationGram"
+  },
+  "unitAbbreviationHand": "hands",
+  "@unitAbbreviationHand": {
+    "description": "Localized string for unitAbbreviationHand"
+  },
+  "unitAbbreviationHectare": "ha",
+  "@unitAbbreviationHectare": {
+    "description": "Localized string for unitAbbreviationHectare"
+  },
+  "unitAbbreviationHectogram": "hg",
+  "@unitAbbreviationHectogram": {
+    "description": "Localized string for unitAbbreviationHectogram"
+  },
+  "unitAbbreviationHorse": "horses",
+  "@unitAbbreviationHorse": {
+    "description": "Localized string for unitAbbreviationHorse"
+  },
+  "unitAbbreviationHorsepower": "hp (US)",
+  "@unitAbbreviationHorsepower": {
+    "description": "Localized string for unitAbbreviationHorsepower"
+  },
+  "unitAbbreviationHour": "hr",
+  "@unitAbbreviationHour": {
+    "description": "Localized string for unitAbbreviationHour"
+  },
+  "unitAbbreviationInch": "in",
+  "@unitAbbreviationInch": {
+    "description": "Localized string for unitAbbreviationInch"
+  },
+  "unitAbbreviationJet": "jets",
+  "@unitAbbreviationJet": {
+    "description": "Localized string for unitAbbreviationJet"
+  },
+  "unitAbbreviationJoule": "J",
+  "@unitAbbreviationJoule": {
+    "description": "Localized string for unitAbbreviationJoule"
+  },
+  "unitAbbreviationJumboJet": "jumbo jets",
+  "@unitAbbreviationJumboJet": {
+    "description": "Localized string for unitAbbreviationJumboJet"
+  },
+  "unitAbbreviationKelvin": "K",
+  "@unitAbbreviationKelvin": {
+    "description": "Localized string for unitAbbreviationKelvin"
+  },
+  "unitAbbreviationKibibits": "Ki",
+  "@unitAbbreviationKibibits": {
+    "description": "Localized string for unitAbbreviationKibibits"
+  },
+  "unitAbbreviationKibibytes": "KiB",
+  "@unitAbbreviationKibibytes": {
+    "description": "Localized string for unitAbbreviationKibibytes"
+  },
+  "unitAbbreviationKiloPascal": "kPa",
+  "@unitAbbreviationKiloPascal": {
+    "description": "Localized string for unitAbbreviationKiloPascal"
+  },
+  "unitAbbreviationKilobit": "Kb",
+  "@unitAbbreviationKilobit": {
+    "description": "Localized string for unitAbbreviationKilobit"
+  },
+  "unitAbbreviationKilobyte": "KB",
+  "@unitAbbreviationKilobyte": {
+    "description": "Localized string for unitAbbreviationKilobyte"
+  },
+  "unitAbbreviationKilocalorie": "kcal",
+  "@unitAbbreviationKilocalorie": {
+    "description": "Localized string for unitAbbreviationKilocalorie"
+  },
+  "unitAbbreviationKilogram": "kg",
+  "@unitAbbreviationKilogram": {
+    "description": "Localized string for unitAbbreviationKilogram"
+  },
+  "unitAbbreviationKilojoule": "kJ",
+  "@unitAbbreviationKilojoule": {
+    "description": "Localized string for unitAbbreviationKilojoule"
+  },
+  "unitAbbreviationKilometer": "km",
+  "@unitAbbreviationKilometer": {
+    "description": "Localized string for unitAbbreviationKilometer"
+  },
+  "unitAbbreviationKilometersPerHour": "km/h",
+  "@unitAbbreviationKilometersPerHour": {
+    "description": "Localized string for unitAbbreviationKilometersPerHour"
+  },
+  "unitAbbreviationKilowatt": "kW",
+  "@unitAbbreviationKilowatt": {
+    "description": "Localized string for unitAbbreviationKilowatt"
+  },
+  "unitAbbreviationKilowatthour": "kWh",
+  "@unitAbbreviationKilowatthour": {
+    "description": "Localized string for unitAbbreviationKilowatthour"
+  },
+  "unitAbbreviationKnot": "kn",
+  "@unitAbbreviationKnot": {
+    "description": "Localized string for unitAbbreviationKnot"
+  },
+  "unitAbbreviationLightBulb": "light bulbs",
+  "@unitAbbreviationLightBulb": {
+    "description": "Localized string for unitAbbreviationLightBulb"
+  },
+  "unitAbbreviationLiter": "L",
+  "@unitAbbreviationLiter": {
+    "description": "Localized string for unitAbbreviationLiter"
+  },
+  "unitAbbreviationLongTon": "ton (UK)",
+  "@unitAbbreviationLongTon": {
+    "description": "Localized string for unitAbbreviationLongTon"
+  },
+  "unitAbbreviationMach": "M",
+  "@unitAbbreviationMach": {
+    "description": "Localized string for unitAbbreviationMach"
+  },
+  "unitAbbreviationMebibits": "Mi",
+  "@unitAbbreviationMebibits": {
+    "description": "Localized string for unitAbbreviationMebibits"
+  },
+  "unitAbbreviationMebibytes": "MiB",
+  "@unitAbbreviationMebibytes": {
+    "description": "Localized string for unitAbbreviationMebibytes"
+  },
+  "unitAbbreviationMegabit": "Mb",
+  "@unitAbbreviationMegabit": {
+    "description": "Localized string for unitAbbreviationMegabit"
+  },
+  "unitAbbreviationMegabyte": "MB",
+  "@unitAbbreviationMegabyte": {
+    "description": "Localized string for unitAbbreviationMegabyte"
+  },
+  "unitAbbreviationMeter": "m",
+  "@unitAbbreviationMeter": {
+    "description": "Localized string for unitAbbreviationMeter"
+  },
+  "unitAbbreviationMetersPerSecond": "m/s",
+  "@unitAbbreviationMetersPerSecond": {
+    "description": "Localized string for unitAbbreviationMetersPerSecond"
+  },
+  "unitAbbreviationMicron": "µm",
+  "@unitAbbreviationMicron": {
+    "description": "Localized string for unitAbbreviationMicron"
+  },
+  "unitAbbreviationMicrosecond": "µs",
+  "@unitAbbreviationMicrosecond": {
+    "description": "Localized string for unitAbbreviationMicrosecond"
+  },
+  "unitAbbreviationMile": "mi",
+  "@unitAbbreviationMile": {
+    "description": "Localized string for unitAbbreviationMile"
+  },
+  "unitAbbreviationMilesPerHour": "mph",
+  "@unitAbbreviationMilesPerHour": {
+    "description": "Localized string for unitAbbreviationMilesPerHour"
+  },
+  "unitAbbreviationMilligram": "mg",
+  "@unitAbbreviationMilligram": {
+    "description": "Localized string for unitAbbreviationMilligram"
+  },
+  "unitAbbreviationMilliliter": "mL",
+  "@unitAbbreviationMilliliter": {
+    "description": "Localized string for unitAbbreviationMilliliter"
+  },
+  "unitAbbreviationMillimeter": "mm",
+  "@unitAbbreviationMillimeter": {
+    "description": "Localized string for unitAbbreviationMillimeter"
+  },
+  "unitAbbreviationMillimeterOfMercury": "mmHg",
+  "@unitAbbreviationMillimeterOfMercury": {
+    "description": "Localized string for unitAbbreviationMillimeterOfMercury"
+  },
+  "unitAbbreviationMillisecond": "ms",
+  "@unitAbbreviationMillisecond": {
+    "description": "Localized string for unitAbbreviationMillisecond"
+  },
+  "unitAbbreviationMinute": "min",
+  "@unitAbbreviationMinute": {
+    "description": "Localized string for unitAbbreviationMinute"
+  },
+  "unitAbbreviationNanometer": "nm",
+  "@unitAbbreviationNanometer": {
+    "description": "Localized string for unitAbbreviationNanometer"
+  },
+  "unitAbbreviationNauticalMile": "nmi",
+  "@unitAbbreviationNauticalMile": {
+    "description": "Localized string for unitAbbreviationNauticalMile"
+  },
+  "unitAbbreviationNibble": "nybl",
+  "@unitAbbreviationNibble": {
+    "description": "Localized string for unitAbbreviationNibble"
+  },
+  "unitAbbreviationOunce": "oz",
+  "@unitAbbreviationOunce": {
+    "description": "Localized string for unitAbbreviationOunce"
+  },
+  "unitAbbreviationPSI": "psi",
+  "@unitAbbreviationPSI": {
+    "description": "Localized string for unitAbbreviationPSI"
+  },
+  "unitAbbreviationPaper": "sheets of paper",
+  "@unitAbbreviationPaper": {
+    "description": "Localized string for unitAbbreviationPaper"
+  },
+  "unitAbbreviationPaperclip": "paperclips",
+  "@unitAbbreviationPaperclip": {
+    "description": "Localized string for unitAbbreviationPaperclip"
+  },
+  "unitAbbreviationPascal": "Pa",
+  "@unitAbbreviationPascal": {
+    "description": "Localized string for unitAbbreviationPascal"
+  },
+  "unitAbbreviationPebibits": "Pi",
+  "@unitAbbreviationPebibits": {
+    "description": "Localized string for unitAbbreviationPebibits"
+  },
+  "unitAbbreviationPebibytes": "PiB",
+  "@unitAbbreviationPebibytes": {
+    "description": "Localized string for unitAbbreviationPebibytes"
+  },
+  "unitAbbreviationPetabit": "Pb",
+  "@unitAbbreviationPetabit": {
+    "description": "Localized string for unitAbbreviationPetabit"
+  },
+  "unitAbbreviationPetabyte": "PB",
+  "@unitAbbreviationPetabyte": {
+    "description": "Localized string for unitAbbreviationPetabyte"
+  },
+  "unitAbbreviationPintUK": "pt (UK)",
+  "@unitAbbreviationPintUK": {
+    "description": "Localized string for unitAbbreviationPintUK"
+  },
+  "unitAbbreviationPintUS": "pt (US)",
+  "@unitAbbreviationPintUS": {
+    "description": "Localized string for unitAbbreviationPintUS"
+  },
+  "unitAbbreviationPound": "lb",
+  "@unitAbbreviationPound": {
+    "description": "Localized string for unitAbbreviationPound"
+  },
+  "unitAbbreviationPyeong": "Pyeong",
+  "@unitAbbreviationPyeong": {
+    "description": "Localized string for unitAbbreviationPyeong"
+  },
+  "unitAbbreviationQuartUK": "qt (UK)",
+  "@unitAbbreviationQuartUK": {
+    "description": "Localized string for unitAbbreviationQuartUK"
+  },
+  "unitAbbreviationQuartUS": "qt (US)",
+  "@unitAbbreviationQuartUS": {
+    "description": "Localized string for unitAbbreviationQuartUS"
+  },
+  "unitAbbreviationRadian": "rad",
+  "@unitAbbreviationRadian": {
+    "description": "Localized string for unitAbbreviationRadian"
+  },
+  "unitAbbreviationSecond": "s",
+  "@unitAbbreviationSecond": {
+    "description": "Localized string for unitAbbreviationSecond"
+  },
+  "unitAbbreviationShortTon": "ton (US)",
+  "@unitAbbreviationShortTon": {
+    "description": "Localized string for unitAbbreviationShortTon"
+  },
+  "unitAbbreviationSliceOfCake": "slices of cake",
+  "@unitAbbreviationSliceOfCake": {
+    "description": "Localized string for unitAbbreviationSliceOfCake"
+  },
+  "unitAbbreviationSnowflake": "snowflakes",
+  "@unitAbbreviationSnowflake": {
+    "description": "Localized string for unitAbbreviationSnowflake"
+  },
+  "unitAbbreviationSoccerBall": "soccer balls",
+  "@unitAbbreviationSoccerBall": {
+    "description": "Localized string for unitAbbreviationSoccerBall"
+  },
+  "unitAbbreviationSoccerField": "soccer fields",
+  "@unitAbbreviationSoccerField": {
+    "description": "Localized string for unitAbbreviationSoccerField"
+  },
+  "unitAbbreviationSquareCentimeter": "cm²",
+  "@unitAbbreviationSquareCentimeter": {
+    "description": "Localized string for unitAbbreviationSquareCentimeter"
+  },
+  "unitAbbreviationSquareFoot": "ft²",
+  "@unitAbbreviationSquareFoot": {
+    "description": "Localized string for unitAbbreviationSquareFoot"
+  },
+  "unitAbbreviationSquareInch": "in²",
+  "@unitAbbreviationSquareInch": {
+    "description": "Localized string for unitAbbreviationSquareInch"
+  },
+  "unitAbbreviationSquareKilometer": "km²",
+  "@unitAbbreviationSquareKilometer": {
+    "description": "Localized string for unitAbbreviationSquareKilometer"
+  },
+  "unitAbbreviationSquareMeter": "m²",
+  "@unitAbbreviationSquareMeter": {
+    "description": "Localized string for unitAbbreviationSquareMeter"
+  },
+  "unitAbbreviationSquareMile": "mi²",
+  "@unitAbbreviationSquareMile": {
+    "description": "Localized string for unitAbbreviationSquareMile"
+  },
+  "unitAbbreviationSquareMillimeter": "mm²",
+  "@unitAbbreviationSquareMillimeter": {
+    "description": "Localized string for unitAbbreviationSquareMillimeter"
+  },
+  "unitAbbreviationSquareYard": "yd²",
+  "@unitAbbreviationSquareYard": {
+    "description": "Localized string for unitAbbreviationSquareYard"
+  },
+  "unitAbbreviationStone": "st",
+  "@unitAbbreviationStone": {
+    "description": "Localized string for unitAbbreviationStone"
+  },
+  "unitAbbreviationSwimmingPool": "swimming pools",
+  "@unitAbbreviationSwimmingPool": {
+    "description": "Localized string for unitAbbreviationSwimmingPool"
+  },
+  "unitAbbreviationTablespoonUK": "tbsp. (UK)",
+  "@unitAbbreviationTablespoonUK": {
+    "description": "Localized string for unitAbbreviationTablespoonUK"
+  },
+  "unitAbbreviationTablespoonUS": "tbsp. (US)",
+  "@unitAbbreviationTablespoonUS": {
+    "description": "Localized string for unitAbbreviationTablespoonUS"
+  },
+  "unitAbbreviationTeaspoonUK": "tsp. (UK)",
+  "@unitAbbreviationTeaspoonUK": {
+    "description": "Localized string for unitAbbreviationTeaspoonUK"
+  },
+  "unitAbbreviationTeaspoonUS": "tsp. (US)",
+  "@unitAbbreviationTeaspoonUS": {
+    "description": "Localized string for unitAbbreviationTeaspoonUS"
+  },
+  "unitAbbreviationTebibits": "Ti",
+  "@unitAbbreviationTebibits": {
+    "description": "Localized string for unitAbbreviationTebibits"
+  },
+  "unitAbbreviationTebibytes": "TiB",
+  "@unitAbbreviationTebibytes": {
+    "description": "Localized string for unitAbbreviationTebibytes"
+  },
+  "unitAbbreviationTerabit": "Tb",
+  "@unitAbbreviationTerabit": {
+    "description": "Localized string for unitAbbreviationTerabit"
+  },
+  "unitAbbreviationTerabyte": "TB",
+  "@unitAbbreviationTerabyte": {
+    "description": "Localized string for unitAbbreviationTerabyte"
+  },
+  "unitAbbreviationTonne": "t",
+  "@unitAbbreviationTonne": {
+    "description": "Localized string for unitAbbreviationTonne"
+  },
+  "unitAbbreviationTrainEngine": "train engines",
+  "@unitAbbreviationTrainEngine": {
+    "description": "Localized string for unitAbbreviationTrainEngine"
+  },
+  "unitAbbreviationTurtle": "turtles",
+  "@unitAbbreviationTurtle": {
+    "description": "Localized string for unitAbbreviationTurtle"
+  },
+  "unitAbbreviationWatt": "W",
+  "@unitAbbreviationWatt": {
+    "description": "Localized string for unitAbbreviationWatt"
+  },
+  "unitAbbreviationWeek": "wk",
+  "@unitAbbreviationWeek": {
+    "description": "Localized string for unitAbbreviationWeek"
+  },
+  "unitAbbreviationWhale": "whales",
+  "@unitAbbreviationWhale": {
+    "description": "Localized string for unitAbbreviationWhale"
+  },
+  "unitAbbreviationYard": "yd",
+  "@unitAbbreviationYard": {
+    "description": "Localized string for unitAbbreviationYard"
+  },
+  "unitAbbreviationYear": "yr",
+  "@unitAbbreviationYear": {
+    "description": "Localized string for unitAbbreviationYear"
+  },
+  "unitAbbreviationYobibits": "Yi",
+  "@unitAbbreviationYobibits": {
+    "description": "Localized string for unitAbbreviationYobibits"
+  },
+  "unitAbbreviationYobibytes": "YiB",
+  "@unitAbbreviationYobibytes": {
+    "description": "Localized string for unitAbbreviationYobibytes"
+  },
+  "unitAbbreviationYottabit": "Y",
+  "@unitAbbreviationYottabit": {
+    "description": "Localized string for unitAbbreviationYottabit"
+  },
+  "unitAbbreviationYottabyte": "YB",
+  "@unitAbbreviationYottabyte": {
+    "description": "Localized string for unitAbbreviationYottabyte"
+  },
+  "unitAbbreviationZebibits": "Zi",
+  "@unitAbbreviationZebibits": {
+    "description": "Localized string for unitAbbreviationZebibits"
+  },
+  "unitAbbreviationZebibytes": "ZiB",
+  "@unitAbbreviationZebibytes": {
+    "description": "Localized string for unitAbbreviationZebibytes"
+  },
+  "unitAbbreviationZetabits": "Z",
+  "@unitAbbreviationZetabits": {
+    "description": "Localized string for unitAbbreviationZetabits"
+  },
+  "unitAbbreviationZetabytes": "ZB",
+  "@unitAbbreviationZetabytes": {
+    "description": "Localized string for unitAbbreviationZetabytes"
+  },
+  "unitNameAcre": "Acres",
+  "@unitNameAcre": {
+    "description": "Localized string for unitNameAcre"
+  },
+  "unitNameAngstrom": "Angstroms",
+  "@unitNameAngstrom": {
+    "description": "Localized string for unitNameAngstrom"
+  },
+  "unitNameAtmosphere": "Atmospheres",
+  "@unitNameAtmosphere": {
+    "description": "Localized string for unitNameAtmosphere"
+  },
+  "unitNameBTUPerMinute": "BTUs/minute",
+  "@unitNameBTUPerMinute": {
+    "description": "Localized string for unitNameBTUPerMinute"
+  },
+  "unitNameBanana": "bananas",
+  "@unitNameBanana": {
+    "description": "Localized string for unitNameBanana"
+  },
+  "unitNameBar": "Bars",
+  "@unitNameBar": {
+    "description": "Localized string for unitNameBar"
+  },
+  "unitNameBathtub": "bathtubs",
+  "@unitNameBathtub": {
+    "description": "Localized string for unitNameBathtub"
+  },
+  "unitNameBattery": "batteries",
+  "@unitNameBattery": {
+    "description": "Localized string for unitNameBattery"
+  },
+  "unitNameBit": "Bits",
+  "@unitNameBit": {
+    "description": "Localized string for unitNameBit"
+  },
+  "unitNameBritishThermalUnit": "British thermal units",
+  "@unitNameBritishThermalUnit": {
+    "description": "Localized string for unitNameBritishThermalUnit"
+  },
+  "unitNameByte": "Bytes",
+  "@unitNameByte": {
+    "description": "Localized string for unitNameByte"
+  },
+  "unitNameCD": "CDs",
+  "@unitNameCD": {
+    "description": "Localized string for unitNameCD"
+  },
+  "unitNameCalorie": "Thermal calories",
+  "@unitNameCalorie": {
+    "description": "Localized string for unitNameCalorie"
+  },
+  "unitNameCarat": "Carats",
+  "@unitNameCarat": {
+    "description": "Localized string for unitNameCarat"
+  },
+  "unitNameCastle": "castles",
+  "@unitNameCastle": {
+    "description": "Localized string for unitNameCastle"
+  },
+  "unitNameCentigram": "Centigrams",
+  "@unitNameCentigram": {
+    "description": "Localized string for unitNameCentigram"
+  },
+  "unitNameCentimeter": "Centimeters",
+  "@unitNameCentimeter": {
+    "description": "Localized string for unitNameCentimeter"
+  },
+  "unitNameCentimetersPerSecond": "Centimeters per second",
+  "@unitNameCentimetersPerSecond": {
+    "description": "Localized string for unitNameCentimetersPerSecond"
+  },
+  "unitNameCoffeeCup": "coffee cups",
+  "@unitNameCoffeeCup": {
+    "description": "Localized string for unitNameCoffeeCup"
+  },
+  "unitNameCubicCentimeter": "Cubic centimeters",
+  "@unitNameCubicCentimeter": {
+    "description": "Localized string for unitNameCubicCentimeter"
+  },
+  "unitNameCubicFoot": "Cubic feet",
+  "@unitNameCubicFoot": {
+    "description": "Localized string for unitNameCubicFoot"
+  },
+  "unitNameCubicInch": "Cubic inches",
+  "@unitNameCubicInch": {
+    "description": "Localized string for unitNameCubicInch"
+  },
+  "unitNameCubicMeter": "Cubic meters",
+  "@unitNameCubicMeter": {
+    "description": "Localized string for unitNameCubicMeter"
+  },
+  "unitNameCubicYard": "Cubic yards",
+  "@unitNameCubicYard": {
+    "description": "Localized string for unitNameCubicYard"
+  },
+  "unitNameCupUS": "Cups (US)",
+  "@unitNameCupUS": {
+    "description": "Localized string for unitNameCupUS"
+  },
+  "unitNameDVD": "DVDs",
+  "@unitNameDVD": {
+    "description": "Localized string for unitNameDVD"
+  },
+  "unitNameDay": "Days",
+  "@unitNameDay": {
+    "description": "Localized string for unitNameDay"
+  },
+  "unitNameDecagram": "Dekagrams",
+  "@unitNameDecagram": {
+    "description": "Localized string for unitNameDecagram"
+  },
+  "unitNameDecigram": "Decigrams",
+  "@unitNameDecigram": {
+    "description": "Localized string for unitNameDecigram"
+  },
+  "unitNameDegree": "Degrees",
+  "@unitNameDegree": {
+    "description": "Localized string for unitNameDegree"
+  },
+  "unitNameDegreesCelsius": "Celsius",
+  "@unitNameDegreesCelsius": {
+    "description": "Localized string for unitNameDegreesCelsius"
+  },
+  "unitNameDegreesFahrenheit": "Fahrenheit",
+  "@unitNameDegreesFahrenheit": {
+    "description": "Localized string for unitNameDegreesFahrenheit"
+  },
+  "unitNameElectronVolt": "Electron volts",
+  "@unitNameElectronVolt": {
+    "description": "Localized string for unitNameElectronVolt"
+  },
+  "unitNameElephant": "elephants",
+  "@unitNameElephant": {
+    "description": "Localized string for unitNameElephant"
+  },
+  "unitNameExabits": "Exabits",
+  "@unitNameExabits": {
+    "description": "Localized string for unitNameExabits"
+  },
+  "unitNameExabytes": "Exabytes",
+  "@unitNameExabytes": {
+    "description": "Localized string for unitNameExabytes"
+  },
+  "unitNameExbibits": "Exbibits",
+  "@unitNameExbibits": {
+    "description": "Localized string for unitNameExbibits"
+  },
+  "unitNameExbibytes": "Exbibytes",
+  "@unitNameExbibytes": {
+    "description": "Localized string for unitNameExbibytes"
+  },
+  "unitNameFeetPerSecond": "Feet per second",
+  "@unitNameFeetPerSecond": {
+    "description": "Localized string for unitNameFeetPerSecond"
+  },
+  "unitNameFloppyDisk": "floppy disks",
+  "@unitNameFloppyDisk": {
+    "description": "Localized string for unitNameFloppyDisk"
+  },
+  "unitNameFluidOunceUK": "Fluid ounces (UK)",
+  "@unitNameFluidOunceUK": {
+    "description": "Localized string for unitNameFluidOunceUK"
+  },
+  "unitNameFluidOunceUS": "Fluid ounces (US)",
+  "@unitNameFluidOunceUS": {
+    "description": "Localized string for unitNameFluidOunceUS"
+  },
+  "unitNameFoot": "Feet",
+  "@unitNameFoot": {
+    "description": "Localized string for unitNameFoot"
+  },
+  "unitNameFootPound": "Foot-pounds",
+  "@unitNameFootPound": {
+    "description": "Localized string for unitNameFootPound"
+  },
+  "unitNameFootPoundPerMinute": "Foot-pounds/minute",
+  "@unitNameFootPoundPerMinute": {
+    "description": "Localized string for unitNameFootPoundPerMinute"
+  },
+  "unitNameGallonUK": "Gallons (UK)",
+  "@unitNameGallonUK": {
+    "description": "Localized string for unitNameGallonUK"
+  },
+  "unitNameGallonUS": "Gallons (US)",
+  "@unitNameGallonUS": {
+    "description": "Localized string for unitNameGallonUS"
+  },
+  "unitNameGibibits": "Gibibits",
+  "@unitNameGibibits": {
+    "description": "Localized string for unitNameGibibits"
+  },
+  "unitNameGibibytes": "Gibibytes",
+  "@unitNameGibibytes": {
+    "description": "Localized string for unitNameGibibytes"
+  },
+  "unitNameGigabit": "Gigabits",
+  "@unitNameGigabit": {
+    "description": "Localized string for unitNameGigabit"
+  },
+  "unitNameGigabyte": "Gigabytes",
+  "@unitNameGigabyte": {
+    "description": "Localized string for unitNameGigabyte"
+  },
+  "unitNameGradian": "Gradians",
+  "@unitNameGradian": {
+    "description": "Localized string for unitNameGradian"
+  },
+  "unitNameGram": "Grams",
+  "@unitNameGram": {
+    "description": "Localized string for unitNameGram"
+  },
+  "unitNameHand": "hands",
+  "@unitNameHand": {
+    "description": "Localized string for unitNameHand"
+  },
+  "unitNameHectare": "Hectares",
+  "@unitNameHectare": {
+    "description": "Localized string for unitNameHectare"
+  },
+  "unitNameHectogram": "Hectograms",
+  "@unitNameHectogram": {
+    "description": "Localized string for unitNameHectogram"
+  },
+  "unitNameHorse": "horses",
+  "@unitNameHorse": {
+    "description": "Localized string for unitNameHorse"
+  },
+  "unitNameHorsepower": "Horsepower (US)",
+  "@unitNameHorsepower": {
+    "description": "Localized string for unitNameHorsepower"
+  },
+  "unitNameHour": "Hours",
+  "@unitNameHour": {
+    "description": "Localized string for unitNameHour"
+  },
+  "unitNameInch": "Inches",
+  "@unitNameInch": {
+    "description": "Localized string for unitNameInch"
+  },
+  "unitNameJet": "jets",
+  "@unitNameJet": {
+    "description": "Localized string for unitNameJet"
+  },
+  "unitNameJoule": "Joules",
+  "@unitNameJoule": {
+    "description": "Localized string for unitNameJoule"
+  },
+  "unitNameJumboJet": "jumbo jets",
+  "@unitNameJumboJet": {
+    "description": "Localized string for unitNameJumboJet"
+  },
+  "unitNameKelvin": "Kelvin",
+  "@unitNameKelvin": {
+    "description": "Localized string for unitNameKelvin"
+  },
+  "unitNameKibibits": "Kibibits",
+  "@unitNameKibibits": {
+    "description": "Localized string for unitNameKibibits"
+  },
+  "unitNameKibibytes": "Kibibytes",
+  "@unitNameKibibytes": {
+    "description": "Localized string for unitNameKibibytes"
+  },
+  "unitNameKiloPascal": "Kilopascals",
+  "@unitNameKiloPascal": {
+    "description": "Localized string for unitNameKiloPascal"
+  },
+  "unitNameKilobit": "Kilobits",
+  "@unitNameKilobit": {
+    "description": "Localized string for unitNameKilobit"
+  },
+  "unitNameKilobyte": "Kilobytes",
+  "@unitNameKilobyte": {
+    "description": "Localized string for unitNameKilobyte"
+  },
+  "unitNameKilocalorie": "Food calories",
+  "@unitNameKilocalorie": {
+    "description": "Localized string for unitNameKilocalorie"
+  },
+  "unitNameKilogram": "Kilograms",
+  "@unitNameKilogram": {
+    "description": "Localized string for unitNameKilogram"
+  },
+  "unitNameKilojoule": "Kilojoules",
+  "@unitNameKilojoule": {
+    "description": "Localized string for unitNameKilojoule"
+  },
+  "unitNameKilometer": "Kilometers",
+  "@unitNameKilometer": {
+    "description": "Localized string for unitNameKilometer"
+  },
+  "unitNameKilometersPerHour": "Kilometers per hour",
+  "@unitNameKilometersPerHour": {
+    "description": "Localized string for unitNameKilometersPerHour"
+  },
+  "unitNameKilowatt": "Kilowatts",
+  "@unitNameKilowatt": {
+    "description": "Localized string for unitNameKilowatt"
+  },
+  "unitNameKilowatthour": "Kilowatt-hours",
+  "@unitNameKilowatthour": {
+    "description": "Localized string for unitNameKilowatthour"
+  },
+  "unitNameKnot": "Knots",
+  "@unitNameKnot": {
+    "description": "Localized string for unitNameKnot"
+  },
+  "unitNameLightBulb": "light bulbs",
+  "@unitNameLightBulb": {
+    "description": "Localized string for unitNameLightBulb"
+  },
+  "unitNameLiter": "Liters",
+  "@unitNameLiter": {
+    "description": "Localized string for unitNameLiter"
+  },
+  "unitNameLongTon": "Long tons (UK)",
+  "@unitNameLongTon": {
+    "description": "Localized string for unitNameLongTon"
+  },
+  "unitNameMach": "Mach",
+  "@unitNameMach": {
+    "description": "Localized string for unitNameMach"
+  },
+  "unitNameMebibits": "Mebibits",
+  "@unitNameMebibits": {
+    "description": "Localized string for unitNameMebibits"
+  },
+  "unitNameMebibytes": "Mebibytes",
+  "@unitNameMebibytes": {
+    "description": "Localized string for unitNameMebibytes"
+  },
+  "unitNameMegabit": "Megabits",
+  "@unitNameMegabit": {
+    "description": "Localized string for unitNameMegabit"
+  },
+  "unitNameMegabyte": "Megabytes",
+  "@unitNameMegabyte": {
+    "description": "Localized string for unitNameMegabyte"
+  },
+  "unitNameMeter": "Meters",
+  "@unitNameMeter": {
+    "description": "Localized string for unitNameMeter"
+  },
+  "unitNameMetersPerSecond": "Meters per second",
+  "@unitNameMetersPerSecond": {
+    "description": "Localized string for unitNameMetersPerSecond"
+  },
+  "unitNameMicron": "Microns",
+  "@unitNameMicron": {
+    "description": "Localized string for unitNameMicron"
+  },
+  "unitNameMicrosecond": "Microseconds",
+  "@unitNameMicrosecond": {
+    "description": "Localized string for unitNameMicrosecond"
+  },
+  "unitNameMile": "Miles",
+  "@unitNameMile": {
+    "description": "Localized string for unitNameMile"
+  },
+  "unitNameMilesPerHour": "Miles per hour",
+  "@unitNameMilesPerHour": {
+    "description": "Localized string for unitNameMilesPerHour"
+  },
+  "unitNameMilligram": "Milligrams",
+  "@unitNameMilligram": {
+    "description": "Localized string for unitNameMilligram"
+  },
+  "unitNameMilliliter": "Milliliters",
+  "@unitNameMilliliter": {
+    "description": "Localized string for unitNameMilliliter"
+  },
+  "unitNameMillimeter": "Millimeters",
+  "@unitNameMillimeter": {
+    "description": "Localized string for unitNameMillimeter"
+  },
+  "unitNameMillimeterOfMercury": "Millimeters of mercury ",
+  "@unitNameMillimeterOfMercury": {
+    "description": "Localized string for unitNameMillimeterOfMercury"
+  },
+  "unitNameMillisecond": "Milliseconds",
+  "@unitNameMillisecond": {
+    "description": "Localized string for unitNameMillisecond"
+  },
+  "unitNameMinute": "Minutes",
+  "@unitNameMinute": {
+    "description": "Localized string for unitNameMinute"
+  },
+  "unitNameNanometer": "Nanometers",
+  "@unitNameNanometer": {
+    "description": "Localized string for unitNameNanometer"
+  },
+  "unitNameNauticalMile": "Nautical miles",
+  "@unitNameNauticalMile": {
+    "description": "Localized string for unitNameNauticalMile"
+  },
+  "unitNameNibble": "Nibble",
+  "@unitNameNibble": {
+    "description": "Localized string for unitNameNibble"
+  },
+  "unitNameOunce": "Ounces",
+  "@unitNameOunce": {
+    "description": "Localized string for unitNameOunce"
+  },
+  "unitNamePSI": "Pounds per square inch",
+  "@unitNamePSI": {
+    "description": "Localized string for unitNamePSI"
+  },
+  "unitNamePaper": "sheets of paper",
+  "@unitNamePaper": {
+    "description": "Localized string for unitNamePaper"
+  },
+  "unitNamePaperclip": "paperclips",
+  "@unitNamePaperclip": {
+    "description": "Localized string for unitNamePaperclip"
+  },
+  "unitNamePascal": "Pascals",
+  "@unitNamePascal": {
+    "description": "Localized string for unitNamePascal"
+  },
+  "unitNamePebibits": "Pebibits",
+  "@unitNamePebibits": {
+    "description": "Localized string for unitNamePebibits"
+  },
+  "unitNamePebibytes": "Pebibytes",
+  "@unitNamePebibytes": {
+    "description": "Localized string for unitNamePebibytes"
+  },
+  "unitNamePetabit": "Petabits",
+  "@unitNamePetabit": {
+    "description": "Localized string for unitNamePetabit"
+  },
+  "unitNamePetabyte": "Petabytes",
+  "@unitNamePetabyte": {
+    "description": "Localized string for unitNamePetabyte"
+  },
+  "unitNamePintUK": "Pints (UK)",
+  "@unitNamePintUK": {
+    "description": "Localized string for unitNamePintUK"
+  },
+  "unitNamePintUS": "Pints (US)",
+  "@unitNamePintUS": {
+    "description": "Localized string for unitNamePintUS"
+  },
+  "unitNamePound": "Pounds",
+  "@unitNamePound": {
+    "description": "Localized string for unitNamePound"
+  },
+  "unitNamePyeong": "Pyeong",
+  "@unitNamePyeong": {
+    "description": "Localized string for unitNamePyeong"
+  },
+  "unitNameQuartUK": "Quarts (UK)",
+  "@unitNameQuartUK": {
+    "description": "Localized string for unitNameQuartUK"
+  },
+  "unitNameQuartUS": "Quarts (US)",
+  "@unitNameQuartUS": {
+    "description": "Localized string for unitNameQuartUS"
+  },
+  "unitNameRadian": "Radians",
+  "@unitNameRadian": {
+    "description": "Localized string for unitNameRadian"
+  },
+  "unitNameSecond": "Seconds",
+  "@unitNameSecond": {
+    "description": "Localized string for unitNameSecond"
+  },
+  "unitNameShortTon": "Short tons (US)",
+  "@unitNameShortTon": {
+    "description": "Localized string for unitNameShortTon"
+  },
+  "unitNameSliceOfCake": "slices of cake",
+  "@unitNameSliceOfCake": {
+    "description": "Localized string for unitNameSliceOfCake"
+  },
+  "unitNameSnowflake": "snowflakes",
+  "@unitNameSnowflake": {
+    "description": "Localized string for unitNameSnowflake"
+  },
+  "unitNameSoccerBall": "soccer balls",
+  "@unitNameSoccerBall": {
+    "description": "Localized string for unitNameSoccerBall"
+  },
+  "unitNameSoccerField": "soccer fields",
+  "@unitNameSoccerField": {
+    "description": "Localized string for unitNameSoccerField"
+  },
+  "unitNameSquareCentimeter": "Square centimeters",
+  "@unitNameSquareCentimeter": {
+    "description": "Localized string for unitNameSquareCentimeter"
+  },
+  "unitNameSquareFoot": "Square feet",
+  "@unitNameSquareFoot": {
+    "description": "Localized string for unitNameSquareFoot"
+  },
+  "unitNameSquareInch": "Square inches",
+  "@unitNameSquareInch": {
+    "description": "Localized string for unitNameSquareInch"
+  },
+  "unitNameSquareKilometer": "Square kilometers",
+  "@unitNameSquareKilometer": {
+    "description": "Localized string for unitNameSquareKilometer"
+  },
+  "unitNameSquareMeter": "Square meters",
+  "@unitNameSquareMeter": {
+    "description": "Localized string for unitNameSquareMeter"
+  },
+  "unitNameSquareMile": "Square miles",
+  "@unitNameSquareMile": {
+    "description": "Localized string for unitNameSquareMile"
+  },
+  "unitNameSquareMillimeter": "Square millimeters",
+  "@unitNameSquareMillimeter": {
+    "description": "Localized string for unitNameSquareMillimeter"
+  },
+  "unitNameSquareYard": "Square yards",
+  "@unitNameSquareYard": {
+    "description": "Localized string for unitNameSquareYard"
+  },
+  "unitNameStone": "Stone",
+  "@unitNameStone": {
+    "description": "Localized string for unitNameStone"
+  },
+  "unitNameSwimmingPool": "swimming pools",
+  "@unitNameSwimmingPool": {
+    "description": "Localized string for unitNameSwimmingPool"
+  },
+  "unitNameTablespoonUK": "Tablespoons (UK)",
+  "@unitNameTablespoonUK": {
+    "description": "Localized string for unitNameTablespoonUK"
+  },
+  "unitNameTablespoonUS": "Tablespoons (US)",
+  "@unitNameTablespoonUS": {
+    "description": "Localized string for unitNameTablespoonUS"
+  },
+  "unitNameTeaspoonUK": "Teaspoons (UK)",
+  "@unitNameTeaspoonUK": {
+    "description": "Localized string for unitNameTeaspoonUK"
+  },
+  "unitNameTeaspoonUS": "Teaspoons (US)",
+  "@unitNameTeaspoonUS": {
+    "description": "Localized string for unitNameTeaspoonUS"
+  },
+  "unitNameTebibits": "Tebibits",
+  "@unitNameTebibits": {
+    "description": "Localized string for unitNameTebibits"
+  },
+  "unitNameTebibytes": "Tebibytes",
+  "@unitNameTebibytes": {
+    "description": "Localized string for unitNameTebibytes"
+  },
+  "unitNameTerabit": "Terabits",
+  "@unitNameTerabit": {
+    "description": "Localized string for unitNameTerabit"
+  },
+  "unitNameTerabyte": "Terabytes",
+  "@unitNameTerabyte": {
+    "description": "Localized string for unitNameTerabyte"
+  },
+  "unitNameTonne": "Metric tonnes",
+  "@unitNameTonne": {
+    "description": "Localized string for unitNameTonne"
+  },
+  "unitNameTrainEngine": "train engines",
+  "@unitNameTrainEngine": {
+    "description": "Localized string for unitNameTrainEngine"
+  },
+  "unitNameTurtle": "turtles",
+  "@unitNameTurtle": {
+    "description": "Localized string for unitNameTurtle"
+  },
+  "unitNameWatt": "Watts",
+  "@unitNameWatt": {
+    "description": "Localized string for unitNameWatt"
+  },
+  "unitNameWeek": "Weeks",
+  "@unitNameWeek": {
+    "description": "Localized string for unitNameWeek"
+  },
+  "unitNameWhale": "whales",
+  "@unitNameWhale": {
+    "description": "Localized string for unitNameWhale"
+  },
+  "unitNameYard": "Yards",
+  "@unitNameYard": {
+    "description": "Localized string for unitNameYard"
+  },
+  "unitNameYear": "Years",
+  "@unitNameYear": {
+    "description": "Localized string for unitNameYear"
+  },
+  "unitNameYobibits": "Yobibits",
+  "@unitNameYobibits": {
+    "description": "Localized string for unitNameYobibits"
+  },
+  "unitNameYobibytes": "Yobibytes",
+  "@unitNameYobibytes": {
+    "description": "Localized string for unitNameYobibytes"
+  },
+  "unitNameYottabit": "Yottabits",
+  "@unitNameYottabit": {
+    "description": "Localized string for unitNameYottabit"
+  },
+  "unitNameYottabyte": "Yottabytes",
+  "@unitNameYottabyte": {
+    "description": "Localized string for unitNameYottabyte"
+  },
+  "unitNameZebibits": "Zebibits",
+  "@unitNameZebibits": {
+    "description": "Localized string for unitNameZebibits"
+  },
+  "unitNameZebibytes": "Zebibytes",
+  "@unitNameZebibytes": {
+    "description": "Localized string for unitNameZebibytes"
+  },
+  "unitNameZetabits": "Zetabits",
+  "@unitNameZetabits": {
+    "description": "Localized string for unitNameZetabits"
+  },
+  "unitNameZetabytes": "Zetabytes",
+  "@unitNameZetabytes": {
+    "description": "Localized string for unitNameZetabytes"
+  }
+}

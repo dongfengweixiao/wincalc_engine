@@ -402,6 +402,10 @@ CALC_API int unit_converter_get_unit_name(UnitConverterInstance* instance, int i
 CALC_API int unit_converter_get_unit_abbreviation(UnitConverterInstance* instance, int index, char* buffer, int buffer_size);
 CALC_API int unit_converter_get_unit_id(UnitConverterInstance* instance, int index);
 CALC_API int unit_converter_is_unit_whimsical(UnitConverterInstance* instance, int index);
+CALC_API int unit_converter_get_unit_order(UnitConverterInstance* instance, int index);
+CALC_API int unit_converter_get_unit_accessible_name(UnitConverterInstance* instance, int index, char* buffer, int buffer_size);
+CALC_API int unit_converter_is_unit_conversion_source(UnitConverterInstance* instance, int index);
+CALC_API int unit_converter_is_unit_conversion_target(UnitConverterInstance* instance, int index);
 
 // Current unit selection
 CALC_API void unit_converter_set_from_unit(UnitConverterInstance* instance, int unit_id);
