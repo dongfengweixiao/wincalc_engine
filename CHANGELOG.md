@@ -1,3 +1,11 @@
+## 0.0.12
+
+### Fixed
+
+- **Fahrenheit to Celsius Conversion Error**
+  - Fixed incorrect offset value in Fahrenheit to Celsius conversion formula
+  - Localization of unit names
+
 ## 0.0.11
 
 ### Fixed
