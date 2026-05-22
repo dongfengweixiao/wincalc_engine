@@ -1,3 +1,19 @@
+## 0.0.13
+
+### Changed
+
+- **Replace git submodule with vendored source code**
+  - Removed `src/calculator` git submodule
+  - Vendored CalcManager source code directly at `src/CalcManager/`
+
+- **Guard native asset build with `buildCodeAssets` check**
+  - Fixed `Null check operator used on a null value` error when `code` config is unavailable
+
+- **Upgrade dependencies**
+  - `code_assets` ^1.0.0 → ^1.1.0
+  - `hooks` ^1.0.0 → ^2.0.0
+  - `native_toolchain_c` ^0.17.4 → ^0.19.0
+
 ## 0.0.12
 
 ### Fixed
