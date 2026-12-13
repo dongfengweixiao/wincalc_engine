@@ -24,17 +24,41 @@ import 'l10n_switch.dart';
 /// print(converter.getCategoryName(0)); // "长度"
 /// print(converter.getUnitName(0));     // "米"
 /// ```
-class UnitConverter {
+class UnitConverter implements Finalizable {
+  static final NativeFinalizer _finalizer = NativeFinalizer(
+    Native.addressOf<
+      NativeFunction<Void Function(Pointer<UnitConverterInstance>)>
+    >(unit_converter_destroy).cast(),
+  );
+
   final Pointer<UnitConverterInstance> _instance;
+  bool _disposed = false;
 
   /// Localized strings instance for the current locale.
   WincalcLocalizations? _l10n;
 
-  /// Creates a new unit converter instance.
-  UnitConverter() : _instance = unit_converter_create();
+  NativeCallable<UnitConverterDisplayCallbackFunction>? _displayCb;
+  NativeCallable<UnitConverterMaxDigitsCallbackFunction>? _maxDigitsCb;
 
-  /// Releases the native unit converter instance.
+  /// Creates a new unit converter instance.
+  UnitConverter() : _instance = unit_converter_create() {
+    _finalizer.attach(this, _instance.cast(), detach: this);
+  }
+
+  /// Whether this instance has been disposed.
+  bool get isDisposed => _disposed;
+
+  /// Releases the native unit converter instance. Safe to call more than once.
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    unit_converter_set_display_callback(_instance, nullptr);
+    unit_converter_set_max_digits_callback(_instance, nullptr);
+    _displayCb?.close();
+    _maxDigitsCb?.close();
+    _displayCb = null;
+    _maxDigitsCb = null;
+    _finalizer.detach(this);
     unit_converter_destroy(_instance);
   }
 
@@ -81,6 +105,15 @@ class UnitConverter {
   /// Returns the category ID at [index].
   int getCategoryId(int index) =>
       unit_converter_get_category_id(_instance, index);
+
+  /// Whether the category at [index] supports negative input values
+  /// (e.g. Temperature, Power, Angle).
+  bool categorySupportsNegative(int index) =>
+      unit_converter_category_supports_negative(_instance, index) == 1;
+
+  /// Whether the currently active category supports negative input values.
+  bool get currentCategorySupportsNegative =>
+      unit_converter_current_category_supports_negative(_instance) == 1;
 
   /// Sets the active category by [categoryId].
   void setCategory(int categoryId) =>
@@ -150,6 +183,73 @@ class UnitConverter {
   int get toUnit => unit_converter_get_to_unit(_instance);
 
   void swapUnits() => unit_converter_swap_units(_instance);
+
+  /// Whether the active input field was recently swapped (the next digit
+  /// command will replace the current input value).
+  bool get isSwitchedActive =>
+      unit_converter_is_switched_active(_instance) == 1;
+
+  /// Serializes the active category and selected source/target units to a
+  /// string that can later be restored with [restoreUserPreferences].
+  String saveUserPreferences() => _readString(
+    1024,
+    (b, s) => unit_converter_save_user_preferences(_instance, b, s),
+  );
+
+  /// Restores category and unit selections from a string produced by
+  /// [saveUserPreferences].
+  void restoreUserPreferences(String preferences) {
+    final ptr = preferences.toNativeUtf8().cast<Char>();
+    try {
+      unit_converter_restore_user_preferences(_instance, ptr);
+    } finally {
+      calloc.free(ptr);
+    }
+  }
+
+  /// Registers a callback invoked whenever conversion display values update.
+  void setDisplayCallback(
+    void Function(String fromValue, String toValue)? callback,
+  ) {
+    _displayCb?.close();
+    _displayCb = null;
+    if (callback == null) {
+      unit_converter_set_display_callback(_instance, nullptr);
+      return;
+    }
+    _displayCb =
+        NativeCallable<UnitConverterDisplayCallbackFunction>.isolateLocal((
+          Pointer<Char> from,
+          Pointer<Char> to,
+          Pointer<Void> _,
+        ) {
+          callback(
+            from.cast<Utf8>().toDartString(),
+            to.cast<Utf8>().toDartString(),
+          );
+        });
+    unit_converter_set_display_callback(_instance, _displayCb!.nativeFunction);
+  }
+
+  /// Registers a callback invoked when the input reaches maximum digits.
+  void setMaxDigitsCallback(void Function()? callback) {
+    _maxDigitsCb?.close();
+    _maxDigitsCb = null;
+    if (callback == null) {
+      unit_converter_set_max_digits_callback(_instance, nullptr);
+      return;
+    }
+    _maxDigitsCb =
+        NativeCallable<UnitConverterMaxDigitsCallbackFunction>.isolateLocal((
+          Pointer<Void> _,
+        ) {
+          callback();
+        });
+    unit_converter_set_max_digits_callback(
+      _instance,
+      _maxDigitsCb!.nativeFunction,
+    );
+  }
 
   void sendCommand(int command) =>
       unit_converter_send_command(_instance, command);

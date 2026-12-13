@@ -38,10 +38,10 @@ index 57aeda3..ff2b85b 100644
  {
      switch (numwidth)
 diff --git a/CalculatorManager.cpp b/CalculatorManager.cpp
-index cec505e..47e9ac7 100644
+index cec505e..5099d1f 100644
 --- a/CalculatorManager.cpp
 +++ b/CalculatorManager.cpp
-@@ -566,6 +566,29 @@ namespace CalculationManager
+@@ -566,6 +566,45 @@ namespace CalculationManager
          return m_currentDegreeMode;
      }
  
@@ -68,14 +68,30 @@ index cec505e..47e9ac7 100644
 +        }
 +    }
 +
++    void CalculatorManager::SettingsChanged()
++    {
++        if (m_standardCalculatorEngine)
++        {
++            m_standardCalculatorEngine->SettingsChanged();
++        }
++        if (m_scientificCalculatorEngine)
++        {
++            m_scientificCalculatorEngine->SettingsChanged();
++        }
++        if (m_programmerCalculatorEngine)
++        {
++            m_programmerCalculatorEngine->SettingsChanged();
++        }
++    }
++
      wstring CalculatorManager::GetResultForRadix(uint32_t radix, int32_t precision, bool groupDigitsPerRadix)
      {
          return m_currentCalculatorEngine ? m_currentCalculatorEngine->GetCurrentResultForRadix(radix, precision, groupDigitsPerRadix) : L"";
 diff --git a/CalculatorManager.h b/CalculatorManager.h
-index 035c5a6..4d15685 100644
+index 035c5a6..04914ff 100644
 --- a/CalculatorManager.h
 +++ b/CalculatorManager.h
-@@ -118,6 +118,10 @@ namespace CalculationManager
+@@ -118,6 +118,11 @@ namespace CalculationManager
              return m_pHistory->MaxHistorySize();
          }
          CalculationManager::Command GetCurrentDegreeMode();
@@ -83,6 +99,7 @@ index 035c5a6..4d15685 100644
 +        uint32_t GetCurrentRadix() const;
 +        uint64_t GetCarryBit() const;
 +        void SetCarryBit(uint64_t carryBit);
++        void SettingsChanged();
          void SetInHistoryItemLoadMode(_In_ bool isHistoryItemLoadMode);
          std::vector<std::shared_ptr<IExpressionCommand>> GetDisplayCommandsSnapshot() const;
      };

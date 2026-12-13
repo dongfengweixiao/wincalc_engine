@@ -589,6 +589,22 @@ namespace CalculationManager
         }
     }
 
+    void CalculatorManager::SettingsChanged()
+    {
+        if (m_standardCalculatorEngine)
+        {
+            m_standardCalculatorEngine->SettingsChanged();
+        }
+        if (m_scientificCalculatorEngine)
+        {
+            m_scientificCalculatorEngine->SettingsChanged();
+        }
+        if (m_programmerCalculatorEngine)
+        {
+            m_programmerCalculatorEngine->SettingsChanged();
+        }
+    }
+
     wstring CalculatorManager::GetResultForRadix(uint32_t radix, int32_t precision, bool groupDigitsPerRadix)
     {
         return m_currentCalculatorEngine ? m_currentCalculatorEngine->GetCurrentResultForRadix(radix, precision, groupDigitsPerRadix) : L"";

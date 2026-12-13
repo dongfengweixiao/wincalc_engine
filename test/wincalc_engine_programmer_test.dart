@@ -350,8 +350,8 @@ void main() {
 
       final result = getDisplayResult(calc);
       // In BYTE mode, 255 should display correctly
-      expect(int.tryParse(result?.replaceAll(',', '') ?? '0'), greaterThanOrEqualTo(0));
-      expect(int.tryParse(result?.replaceAll(',', '') ?? '0'), lessThanOrEqualTo(255));
+      expect(int.tryParse(result.replaceAll(',', '')), greaterThanOrEqualTo(0));
+      expect(int.tryParse(result.replaceAll(',', '')), lessThanOrEqualTo(255));
     });
 
     test('WORD mode limits max value to 65535', () {
@@ -363,8 +363,8 @@ void main() {
 
       final result = getDisplayResult(calc);
       // In WORD mode, 65535 should display correctly
-      expect(int.tryParse(result?.replaceAll(',', '') ?? '0'), greaterThanOrEqualTo(0));
-      expect(int.tryParse(result?.replaceAll(',', '') ?? '0'), lessThanOrEqualTo(65535));
+      expect(int.tryParse(result.replaceAll(',', '')), greaterThanOrEqualTo(0));
+      expect(int.tryParse(result.replaceAll(',', '')), lessThanOrEqualTo(65535));
     });
   });
 

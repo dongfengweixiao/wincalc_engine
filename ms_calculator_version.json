@@ -11,12 +11,12 @@
   "calcManagerLastCommitSubject": "Harden snapshot replay and nested expression handling (#2529)",
   "sourceSubdir": "src/CalcManager",
   "targetSubdir": "src/calc_manager",
-  "syncedAt": "2026-12-13T09:42:53.967454",
+  "syncedAt": "2026-12-13T10:01:37.593136",
   "patchFile": "tool/patches/calc_manager.patch",
   "patches": [
     "Cross-platform pch.h: guard Windows-only <intsafe.h> and <winerror.h> with _WIN32 && _MSC_VER, use winerror_cross_platform.h on other platforms",
     "Cross-platform UnitConverter: use standard C++ <future> / std::future instead of MSVC-only <ppltasks.h> / concurrency::task",
-    "Expose GetCurrentNumWidth(), GetCurrentRadix(), GetCarryBit(), and SetCarryBit() on CCalcEngine and CalculatorManager",
+    "Expose GetCurrentNumWidth(), GetCurrentRadix(), GetCarryBit(), SetCarryBit(), and SettingsChanged() on CCalcEngine and CalculatorManager",
     "Fix GCC/Clang warnings: CalcEngine::GetString(int) dangling temp & safe find(), std::move in calc.cpp, explicit AngleType::Radians in trans.cpp"
   ]
 }

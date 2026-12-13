@@ -1,5 +1,5 @@
 // GENERATED FILE — DO NOT EDIT.
-// Run: dart run tool/sync_calc_manager.dart
+// Run: dart tool/sync_calc_manager.dart
 
 /// Upstream Microsoft Calculator engine version metadata.
 abstract final class MsCalculatorVersion {
