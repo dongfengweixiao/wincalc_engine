@@ -305,6 +305,20 @@ tasks.named("preBuild") {
 
 This configuration will automatically copy `libc++_shared.so` from your Android NDK to your app's jniLibs directory during the build process.
 
+## Upstream Engine Version & Syncing
+
+The native calculation engine (`src/calc_manager`) is vendored directly from [microsoft/calculator](https://github.com/microsoft/calculator)'s `src/CalcManager` directory, with minimal cross-platform and API patches tracked in [`tool/patches/calc_manager.patch`](tool/patches/calc_manager.patch).
+
+- **Version metadata**: Recorded in [`ms_calculator_version.json`](ms_calculator_version.json) (upstream repo commit ID, last `CalcManager` commit ID, sync date, and applied patches) and exposed at runtime via `MsCalculatorVersion`.
+- **Check for updates**:
+  ```bash
+  dart tool/sync_calc_manager.dart --check --source ../ms_calculator
+  ```
+- **Sync to latest upstream**:
+  ```bash
+  dart tool/sync_calc_manager.dart --source ../ms_calculator
+  ```
+
 ## Additional Information
 
 This library provides FFI bindings to the [Windows Calculator](https://github.com/microsoft/calculator) engine, offering the same calculation reliability and features used by millions of Windows users.

@@ -42,8 +42,25 @@ class UnitConverter {
   ///
   /// [languageCode] should be a locale code supported by the library's
   /// localization data, e.g. "zh", "ja", "en", "fr".
-  void setLocale(String languageCode) {
-    _l10n = lookupWincalcLocalizations(Locale(languageCode));
+  /// Optional [scriptCode] (e.g. "Hant") and [countryCode] (e.g. "BR", "GB")
+  /// select regional/script variants when available.
+  void setLocale(
+    String languageCode, {
+    String? scriptCode,
+    String? countryCode,
+  }) {
+    _l10n = lookupWincalcLocalizations(
+      Locale.fromSubtags(
+        languageCode: languageCode,
+        scriptCode: scriptCode,
+        countryCode: countryCode,
+      ),
+    );
+  }
+
+  /// Sets the locale directly from a Flutter [Locale].
+  void setLocaleFromLocale(Locale locale) {
+    _l10n = lookupWincalcLocalizations(locale);
   }
 
   // ── Category ────────────────────────────────────────────────────────
@@ -100,15 +117,13 @@ class UnitConverter {
   int getUnitOrder(int index) =>
       unit_converter_get_unit_order(_instance, index);
 
-  /// Returns the accessible name of the unit at [index].
+  /// Returns the localized accessible name of the unit at [index].
   String getUnitAccessibleName(int index) {
-    final buffer = calloc<Char>(256);
-    unit_converter_get_unit_accessible_name(
-      _instance, index, buffer, 256,
+    final key = _readString(
+      256,
+      (b, s) => unit_converter_get_unit_accessible_name(_instance, index, b, s),
     );
-    final name = buffer.cast<Utf8>().toDartString();
-    calloc.free(buffer);
-    return name;
+    return _localize(key);
   }
 
   /// Whether the unit at [index] can be used as the conversion source.
@@ -159,10 +174,10 @@ class UnitConverter {
       _instance, index, valueBuffer, 256, unitBuffer, 256,
     );
     final value = valueBuffer.cast<Utf8>().toDartString();
-    final unit = unitBuffer.cast<Utf8>().toDartString();
+    final unitKey = unitBuffer.cast<Utf8>().toDartString();
     calloc.free(valueBuffer);
     calloc.free(unitBuffer);
-    return (value, unit);
+    return (value, _localize(unitKey));
   }
 
   // ── Private helpers ─────────────────────────────────────────────────

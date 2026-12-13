@@ -6,6 +6,8 @@ import 'dart:ffi' as ffi;
 
 // Localizations for unit converter
 export 'l10n/generated/wincalc_localizations.dart';
+// Upstream Microsoft Calculator engine version metadata
+export 'src/engine_version.dart';
 // Locale-aware unit converter wrapper
 export 'src/unit_converter.dart';
 
