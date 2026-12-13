@@ -1,11 +1,9 @@
-import 'dart:ffi';
-import 'package:ffi/ffi.dart';
 import 'package:wincalc_engine/wincalc_engine.dart';
 
 /// Calculator mode
 enum CalculatorMode { standard, scientific, programmer }
 
-/// Convert CalculatorMode to CalcMode (for FFI calls)
+/// Convert CalculatorMode to CalcMode (for engine calls)
 CalcMode _toCalcMode(CalculatorMode mode) {
   switch (mode) {
     case CalculatorMode.standard:
@@ -17,312 +15,143 @@ CalcMode _toCalcMode(CalculatorMode mode) {
   }
 }
 
-/// Calculator service that manages the native calculator instance
+/// Calculator service backed by the high-level [Calculator] wrapper.
 class CalculatorService {
-  Pointer<CalculatorInstance>? _calculator;
-  bool _isInitialized = false;
+  Calculator? _calculator;
 
   /// Whether the calculator is initialized
-  bool get isInitialized => _isInitialized;
+  bool get isInitialized => _calculator != null && !_calculator!.isDisposed;
 
   /// Initialize the calculator
   void initialize() {
-    if (_isInitialized) return;
-    _calculator = calculator_create();
-    calculator_set_standard_mode(_calculator!);
-    _isInitialized = true;
+    if (isInitialized) return;
+    _calculator = Calculator(initialMode: CalcMode.CALC_MODE_STANDARD);
   }
 
   /// Dispose the calculator
   void dispose() {
-    if (_isInitialized && _calculator != null) {
-      calculator_destroy(_calculator!);
-      _calculator = null;
-      _isInitialized = false;
-    }
+    _calculator?.dispose();
+    _calculator = null;
   }
 
   /// Set calculator mode
   void setMode(CalculatorMode mode) {
-    if (!_isInitialized) return;
-    switch (mode) {
-      case CalculatorMode.standard:
-        calculator_set_standard_mode(_calculator!);
-      case CalculatorMode.scientific:
-        calculator_set_scientific_mode(_calculator!);
-      case CalculatorMode.programmer:
-        calculator_set_programmer_mode(_calculator!);
-    }
+    _calculator?.setMode(_toCalcMode(mode));
   }
 
   /// Send a command to the calculator
   void sendCommand(int command) {
-    if (!_isInitialized) return;
-    calculator_send_command(_calculator!, command);
+    _calculator?.sendCommand(command);
   }
 
   /// Get the primary display text
   String getPrimaryDisplay() {
-    if (!_isInitialized) return '0';
-    final buffer = calloc<Char>(1024);
-    try {
-      final length = calculator_get_primary_display(_calculator!, buffer, 1024);
-      if (length > 0) {
-        return buffer.cast<Utf8>().toDartString(length: length);
-      }
-      return '0';
-    } finally {
-      calloc.free(buffer);
-    }
+    if (!isInitialized) return '0';
+    final display = _calculator!.primaryDisplay;
+    return display.isEmpty ? '0' : display;
   }
 
   /// Get the expression display text
   String getExpression() {
-    if (!_isInitialized) return '';
-    final buffer = calloc<Char>(2048);
-    try {
-      final length = calculator_get_expression(_calculator!, buffer, 2048);
-      if (length > 0) {
-        return buffer.cast<Utf8>().toDartString(length: length);
-      }
-      return '';
-    } finally {
-      calloc.free(buffer);
-    }
+    if (!isInitialized) return '';
+    return _calculator!.expression;
   }
 
   /// Check if the calculator has an error
   bool hasError() {
-    if (!_isInitialized) return false;
-    return calculator_has_error(_calculator!) != 0;
+    if (!isInitialized) return false;
+    return _calculator!.hasError;
   }
 
   /// Reset the calculator
   void reset({bool clearMemory = true}) {
-    if (!_isInitialized) return;
-    calculator_reset(_calculator!, clearMemory ? 1 : 0);
+    _calculator?.reset(clearMemory: clearMemory);
   }
 
   /// Check if input is empty
   bool isInputEmpty() {
-    if (!_isInitialized) return true;
-    return calculator_is_input_empty(_calculator!) != 0;
+    if (!isInitialized) return true;
+    return _calculator!.isInputEmpty;
   }
 
   // ============================================================================
   // Memory Functions
   // ============================================================================
 
-  /// Store current value to memory
-  void memoryStore() {
-    if (!_isInitialized) return;
-    calculator_memory_store(_calculator!);
-  }
+  void memoryStore() => _calculator?.memoryStore();
+  void memoryRecall() => _calculator?.memoryRecall();
+  void memoryAdd() => _calculator?.memoryAdd();
+  void memorySubtract() => _calculator?.memorySubtract();
+  void memoryClear() => _calculator?.memoryClear();
 
-  /// Recall value from memory
-  void memoryRecall() {
-    if (!_isInitialized) return;
-    calculator_memory_recall(_calculator!);
-  }
+  int getMemoryCount() => isInitialized ? _calculator!.memoryCount : 0;
 
-  /// Add current value to memory
-  void memoryAdd() {
-    if (!_isInitialized) return;
-    calculator_memory_add(_calculator!);
-  }
-
-  /// Subtract current value from memory
-  void memorySubtract() {
-    if (!_isInitialized) return;
-    calculator_memory_subtract(_calculator!);
-  }
-
-  /// Clear all memory
-  void memoryClear() {
-    if (!_isInitialized) return;
-    calculator_memory_clear(_calculator!);
-  }
-
-  /// Get memory count
-  int getMemoryCount() {
-    if (!_isInitialized) return 0;
-    return calculator_memory_get_count(_calculator!);
-  }
-
-  /// Get memory value at index
   String? getMemoryAt(int index) {
-    if (!_isInitialized) return null;
-    final buffer = calloc<Char>(1024);
-    try {
-      final length = calculator_memory_get_at(
-        _calculator!,
-        index,
-        buffer,
-        1024,
-      );
-      if (length > 0) {
-        return buffer.cast<Utf8>().toDartString(length: length);
-      }
+    if (!isInitialized || index < 0 || index >= _calculator!.memoryCount) {
       return null;
-    } finally {
-      calloc.free(buffer);
     }
+    return _calculator!.getMemoryAt(index);
   }
 
-  /// Load memory value at index into display
-  void memoryRecallAt(int index) {
-    if (!_isInitialized) return;
-    calculator_memory_load_at(_calculator!, index);
-  }
-
-  /// Clear memory at index
-  void memoryClearAt(int index) {
-    if (!_isInitialized) return;
-    calculator_memory_clear_at(_calculator!, index);
-  }
-
-  /// Add current value to memory at index
-  void memoryAddAt(int index) {
-    if (!_isInitialized) return;
-    calculator_memory_add_at(_calculator!, index);
-  }
-
-  /// Subtract current value from memory at index
-  void memorySubtractAt(int index) {
-    if (!_isInitialized) return;
-    calculator_memory_subtract_at(_calculator!, index);
-  }
+  void memoryRecallAt(int index) => _calculator?.memoryLoadAt(index);
+  void memoryClearAt(int index) => _calculator?.memoryClearAt(index);
+  void memoryAddAt(int index) => _calculator?.memoryAddAt(index);
+  void memorySubtractAt(int index) => _calculator?.memorySubtractAt(index);
 
   // ============================================================================
   // History Functions
   // ============================================================================
 
-  /// Get history count
-  int getHistoryCount() {
-    if (!_isInitialized) return 0;
-    return calculator_history_get_count(_calculator!);
-  }
+  int getHistoryCount() => isInitialized ? _calculator!.historyCount : 0;
 
-  /// Get history expression at index
   String? getHistoryExpressionAt(int index) {
-    if (!_isInitialized) return null;
-    final buffer = calloc<Char>(2048);
-    try {
-      final length = calculator_history_get_expression_at(
-        _calculator!,
-        index,
-        buffer,
-        2048,
-      );
-      if (length > 0) {
-        return buffer.cast<Utf8>().toDartString(length: length);
-      }
+    if (!isInitialized || index < 0 || index >= _calculator!.historyCount) {
       return null;
-    } finally {
-      calloc.free(buffer);
     }
+    return _calculator!.getHistoryItemAt(index).expression;
   }
 
-  /// Get history result at index
   String? getHistoryResultAt(int index) {
-    if (!_isInitialized) return null;
-    final buffer = calloc<Char>(1024);
-    try {
-      final length = calculator_history_get_result_at(
-        _calculator!,
-        index,
-        buffer,
-        1024,
-      );
-      if (length > 0) {
-        return buffer.cast<Utf8>().toDartString(length: length);
-      }
+    if (!isInitialized || index < 0 || index >= _calculator!.historyCount) {
       return null;
-    } finally {
-      calloc.free(buffer);
     }
+    return _calculator!.getHistoryItemAt(index).result;
   }
 
-  /// Load history result at index into display
-  void loadHistoryAt(int index) {
-    if (!_isInitialized) return;
-    calculator_history_load_at(_calculator!, index);
-  }
-
-  /// Clear history
-  void clearHistory() {
-    if (!_isInitialized) return;
-    calculator_history_clear(_calculator!);
-  }
+  void loadHistoryAt(int index) => _calculator?.loadHistoryAt(index);
+  void clearHistory() => _calculator?.clearHistory();
 
   // ============================================================================
-  // Per-Mode History Functions (NEW)
+  // Per-Mode History Functions
   // ============================================================================
 
-  /// Get history count for a specific mode
   int getHistoryCountForMode(CalculatorMode mode) {
-    if (!_isInitialized) return 0;
-    return calculator_history_get_count_for_mode(
-      _calculator!,
-      _toCalcMode(mode),
-    );
+    if (!isInitialized) return 0;
+    return _calculator!.getHistoryCountForMode(_toCalcMode(mode));
   }
 
-  /// Get history expression at index for a specific mode
   String? getHistoryExpressionAtForMode(CalculatorMode mode, int index) {
-    if (!_isInitialized) return null;
-    final buffer = calloc<Char>(2048);
-    try {
-      final length = calculator_history_get_expression_at_for_mode(
-        _calculator!,
-        _toCalcMode(mode),
-        index,
-        buffer,
-        2048,
-      );
-      if (length > 0) {
-        return buffer.cast<Utf8>().toDartString(length: length);
-      }
-      return null;
-    } finally {
-      calloc.free(buffer);
-    }
+    if (!isInitialized) return null;
+    final items = _calculator!.getHistoryItemsForMode(_toCalcMode(mode));
+    if (index < 0 || index >= items.length) return null;
+    return items[index].expression;
   }
 
-  /// Get history result at index for a specific mode
   String? getHistoryResultAtForMode(CalculatorMode mode, int index) {
-    if (!_isInitialized) return null;
-    final buffer = calloc<Char>(1024);
-    try {
-      final length = calculator_history_get_result_at_for_mode(
-        _calculator!,
-        _toCalcMode(mode),
-        index,
-        buffer,
-        1024,
-      );
-      if (length > 0) {
-        return buffer.cast<Utf8>().toDartString(length: length);
-      }
-      return null;
-    } finally {
-      calloc.free(buffer);
-    }
+    if (!isInitialized) return null;
+    final items = _calculator!.getHistoryItemsForMode(_toCalcMode(mode));
+    if (index < 0 || index >= items.length) return null;
+    return items[index].result;
   }
 
-  /// Clear history for a specific mode
   void clearHistoryForMode(CalculatorMode mode) {
-    if (!_isInitialized) return;
-    calculator_history_clear_for_mode(_calculator!, _toCalcMode(mode));
+    _calculator?.clearHistoryForMode(_toCalcMode(mode));
   }
 
   // ============================================================================
   // Parenthesis
   // ============================================================================
 
-  /// Get open parenthesis count
-  int getParenthesisCount() {
-    if (!_isInitialized) return 0;
-    return calculator_get_parenthesis_count(_calculator!);
-  }
+  int getParenthesisCount() =>
+      isInitialized ? _calculator!.parenthesisCount : 0;
 }

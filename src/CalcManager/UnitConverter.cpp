@@ -3,6 +3,7 @@
 
 #include <cassert>
 #include <cmath>
+#include <limits>
 #include <sstream>
 #include <algorithm> // for std::sort
 #include "Command.h"
@@ -624,8 +625,13 @@ vector<tuple<wstring, Unit>> UnitConverter::CalculateSuggested()
         if (cur.first != m_fromType && cur.first != m_toType)
         {
             double convertedValue = Convert(stod(m_currentDisplay), cur.second);
+            if (!std::isfinite(convertedValue))
+            {
+                continue;
+            }
             SuggestedValueIntermediate newEntry;
-            newEntry.magnitude = log10(convertedValue);
+            double absConverted = abs(convertedValue);
+            newEntry.magnitude = (absConverted > 0.0) ? log10(absConverted) : -std::numeric_limits<double>::infinity();
             newEntry.value = convertedValue;
             newEntry.type = cur.first;
             if (newEntry.type.isWhimsical)

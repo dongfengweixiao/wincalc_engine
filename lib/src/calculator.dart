@@ -2,7 +2,42 @@ import 'dart:convert';
 import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/widgets.dart';
 import 'package:wincalc_engine/wincalc_engine.dart';
+
+/// A single token in the calculator's formatted expression display.
+class ExpressionToken {
+  /// Display text of this token (e.g. `"5"`, `"+"`, `"("`, `"sin"`).
+  final String text;
+
+  /// Index into the underlying expression command list (`-1` for spacing or
+  /// non-command punctuation).
+  final int commandIndex;
+
+  const ExpressionToken({
+    required this.text,
+    required this.commandIndex,
+  });
+
+  factory ExpressionToken.fromJson(Map<String, dynamic> json) =>
+      ExpressionToken(
+        text: json['text'] as String? ?? '',
+        commandIndex: (json['commandIndex'] as num?)?.toInt() ?? -1,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ExpressionToken &&
+          other.text == text &&
+          other.commandIndex == commandIndex;
+
+  @override
+  int get hashCode => Object.hash(text, commandIndex);
+
+  @override
+  String toString() => 'ExpressionToken("$text", cmdIndex: $commandIndex)';
+}
 
 /// A single calculation history entry.
 class CalculatorHistoryItem {
@@ -36,6 +71,11 @@ class CalculatorHistoryItem {
 ///
 /// Automatically attaches a [NativeFinalizer] to prevent native memory leaks,
 /// while still supporting deterministic cleanup via [dispose].
+///
+/// **Concurrency note**: Upstream `Ratpack` maintains process-global radix,
+/// precision, and decimal separator constants. Use [Calculator] sequentially
+/// on a single isolate and avoid interleaving multiple instances with
+/// conflicting radices, precisions, or locale separators concurrently.
 class Calculator implements Finalizable {
   static final NativeFinalizer _finalizer = NativeFinalizer(
     Native.addressOf<NativeFunction<Void Function(Pointer<CalculatorInstance>)>>(
@@ -50,6 +90,8 @@ class Calculator implements Finalizable {
   NativeCallable<CalcDisplaySetPrimaryDisplayCallbackFunction>? _primaryCb;
   NativeCallable<CalcDisplaySetIsInErrorCallbackFunction>? _isInErrorCb;
   NativeCallable<CalcDisplaySetExpressionCallbackFunction>? _expressionCb;
+  NativeCallable<CalcDisplaySetExpressionTokensCallbackFunction>?
+      _expressionTokensCb;
   NativeCallable<CalcDisplaySetParenthesisCallbackFunction>? _parenthesisCb;
   NativeCallable<CalcDisplayOnNoRightParenAddedCallbackFunction>? _noRightParenCb;
   NativeCallable<CalcDisplayMaxDigitsReachedCallbackFunction>? _maxDigitsCb;
@@ -136,14 +178,23 @@ class Calculator implements Finalizable {
     sendCommand(CMD_0 + digit);
   }
 
-  /// Sends a numeric value (digits, optional `.` and leading `-`).
+  /// Sends a finite numeric value (digits, optional `.`, leading `-`, and
+  /// scientific notation such as `1e-7` or `-2.5e+10`).
+  ///
+  /// Throws [ArgumentError] if [value] is `NaN` or infinite.
   void sendNumber(num value) {
-    final str = value.toString();
-    var negate = false;
-    for (var i = 0; i < str.length; i++) {
-      final ch = str[i];
+    if (value is double && !value.isFinite) {
+      throw ArgumentError.value(value, 'value', 'Number must be finite');
+    }
+    final str = value.toString().toLowerCase();
+    final parts = str.split('e');
+    final mantissa = parts[0];
+
+    var mantissaNegative = false;
+    for (var i = 0; i < mantissa.length; i++) {
+      final ch = mantissa[i];
       if (ch == '-') {
-        negate = true;
+        mantissaNegative = true;
       } else if (ch == '.') {
         sendCommand(CMD_DECIMAL);
       } else {
@@ -153,8 +204,26 @@ class Calculator implements Finalizable {
         }
       }
     }
-    if (negate) {
+    if (mantissaNegative) {
       sendCommand(CMD_NEGATE);
+    }
+
+    if (parts.length == 2) {
+      final expStr = parts[1];
+      sendCommand(CMD_EXP);
+      var expStart = 0;
+      if (expStr.startsWith('-')) {
+        sendCommand(CMD_NEGATE);
+        expStart = 1;
+      } else if (expStr.startsWith('+')) {
+        expStart = 1;
+      }
+      for (var i = expStart; i < expStr.length; i++) {
+        final digit = int.tryParse(expStr[i]);
+        if (digit != null) {
+          sendDigit(digit);
+        }
+      }
     }
   }
 
@@ -186,10 +255,70 @@ class Calculator implements Finalizable {
     );
   }
 
+  /// Structured tokens of the current expression display (matching Windows
+  /// Calculator's `HistoryToken[]`), including each token's command index.
+  List<ExpressionToken> get expressionTokens {
+    _checkNotDisposed();
+    final json = _readString(
+      4096,
+      (b, s) => calculator_get_expression_tokens_json(_instance, b, s),
+    );
+    if (json.isEmpty) return const [];
+    final decoded = jsonDecode(json);
+    if (decoded is! List) return const [];
+    return decoded
+        .whereType<Map<String, dynamic>>()
+        .map(ExpressionToken.fromJson)
+        .toList();
+  }
+
+  /// Validates and pastes [rawText] into the calculator (mirroring Windows
+  /// Calculator's `CopyPasteManager` + `OnPaste`).
+  ///
+  /// Returns `true` if the text was valid and applied; otherwise triggers
+  /// [displayPasteError] and returns `false`.
+  bool paste(String rawText, {String thousandSeparator = ','}) {
+    _checkNotDisposed();
+    final mode = currentMode;
+    final validated = PasteValidator.validate(
+      rawText,
+      mode: mode,
+      radix: radix,
+      wordWidth: wordWidth,
+      decimalSeparator: decimalSeparator,
+      thousandSeparator: thousandSeparator,
+    );
+    if (validated == null) {
+      displayPasteError();
+      return false;
+    }
+
+    sendCommand(CMD_CENTR);
+    final commands = PasteValidator.toCommands(validated, mode: mode);
+    for (final cmd in commands) {
+      sendCommand(cmd);
+    }
+    return true;
+  }
+
   /// Whether the engine is currently in an error state.
   bool get hasError {
     _checkNotDisposed();
     return calculator_has_error(_instance) != 0;
+  }
+
+  /// Structured [CalculatorError] when [hasError] is true, or `null`.
+  CalculatorError? get currentError {
+    if (!hasError) return null;
+    return CalculatorError.fromEngineDisplay(primaryDisplay);
+  }
+
+  /// Returns [primaryDisplay], translating engine error strings into [locale]
+  /// when [hasError] is true.
+  String localizedPrimaryDisplay(Locale locale) {
+    final raw = primaryDisplay;
+    if (!hasError) return raw;
+    return CalculatorErrorLocalizer.localizeDisplay(raw, locale);
   }
 
   /// Whether the current input buffer is empty.
@@ -613,6 +742,36 @@ class Calculator implements Finalizable {
     );
   }
 
+  void setExpressionTokensCallback(
+    void Function(List<ExpressionToken> tokens)? callback,
+  ) {
+    _checkNotDisposed();
+    _expressionTokensCb?.close();
+    _expressionTokensCb = null;
+    if (callback == null) {
+      calculator_set_expression_tokens_callback(_instance, nullptr);
+      return;
+    }
+    _expressionTokensCb =
+        NativeCallable<
+          CalcDisplaySetExpressionTokensCallbackFunction
+        >.isolateLocal((Pointer<Char> jsonStr, Pointer<Void> _) {
+          final decoded = jsonDecode(jsonStr.cast<Utf8>().toDartString());
+          if (decoded is List) {
+            callback(
+              decoded
+                  .whereType<Map<String, dynamic>>()
+                  .map(ExpressionToken.fromJson)
+                  .toList(),
+            );
+          }
+        });
+    calculator_set_expression_tokens_callback(
+      _instance,
+      _expressionTokensCb!.nativeFunction,
+    );
+  }
+
   void setParenthesisCallback(void Function(int count)? callback) {
     _checkNotDisposed();
     _parenthesisCb?.close();
@@ -777,6 +936,7 @@ class Calculator implements Finalizable {
     calculator_set_primary_display_callback(_instance, nullptr);
     calculator_set_is_in_error_callback(_instance, nullptr);
     calculator_set_expression_callback(_instance, nullptr);
+    calculator_set_expression_tokens_callback(_instance, nullptr);
     calculator_set_parenthesis_callback(_instance, nullptr);
     calculator_set_no_right_paren_callback(_instance, nullptr);
     calculator_set_max_digits_callback(_instance, nullptr);
@@ -789,6 +949,7 @@ class Calculator implements Finalizable {
     _primaryCb?.close();
     _isInErrorCb?.close();
     _expressionCb?.close();
+    _expressionTokensCb?.close();
     _parenthesisCb?.close();
     _noRightParenCb?.close();
     _maxDigitsCb?.close();
@@ -801,6 +962,7 @@ class Calculator implements Finalizable {
     _primaryCb = null;
     _isInErrorCb = null;
     _expressionCb = null;
+    _expressionTokensCb = null;
     _parenthesisCb = null;
     _noRightParenCb = null;
     _maxDigitsCb = null;
@@ -813,7 +975,10 @@ class Calculator implements Finalizable {
 
   // ── Private Helpers ─────────────────────────────────────────────────
 
-  String _readString(int size, int Function(Pointer<Char>, int) ffiFunc) {
+  String _readString(int initialSize, int Function(Pointer<Char>, int) ffiFunc) {
+    final needed = ffiFunc(nullptr, 0);
+    final size =
+        (needed >= 0 && needed + 1 > initialSize) ? needed + 1 : initialSize;
     final buffer = calloc<Char>(size);
     try {
       final len = ffiFunc(buffer, size);

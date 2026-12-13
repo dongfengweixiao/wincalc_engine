@@ -2,9 +2,11 @@
 export 'l10n/generated/wincalc_localizations.dart';
 // Upstream Microsoft Calculator engine version metadata
 export 'src/engine_version.dart';
-// High-level Dart wrappers
+// High-level Dart wrappers & utilities
 export 'src/calculator.dart';
+export 'src/calculator_error.dart';
 export 'src/date_calculator.dart';
+export 'src/paste_validator.dart';
 export 'src/unit_converter.dart';
 
 // AUTO GENERATED FILE, DO NOT EDIT.
@@ -88,6 +90,19 @@ external int calculator_get_primary_display(
   )
 >()
 external int calculator_get_expression(
+  ffi.Pointer<CalculatorInstance> instance,
+  ffi.Pointer<ffi.Char> buffer,
+  int buffer_size,
+);
+
+@ffi.Native<
+  ffi.Int Function(
+    ffi.Pointer<CalculatorInstance>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Int,
+  )
+>()
+external int calculator_get_expression_tokens_json(
   ffi.Pointer<CalculatorInstance> instance,
   ffi.Pointer<ffi.Char> buffer,
   int buffer_size,
@@ -789,6 +804,61 @@ external void unit_converter_set_max_digits_callback(
   UnitConverterMaxDigitsCallback callback,
 );
 
+/// Pluggable Currency Converter support (Category ID = 12)
+/// JSON format:
+/// {"timestamp":"...","currencies":[{"code":"USD","name":"Dollar","country":"United States","symbol":"$","rate":1.0,"isSource":true,"isTarget":false},...]}
+/// where `rate` is units per 1 base currency unit (e.g., USD=1.0, EUR=0.92, CNY=7.25).
+@ffi.Native<
+  ffi.Int Function(ffi.Pointer<UnitConverterInstance>, ffi.Pointer<ffi.Char>)
+>()
+external int unit_converter_set_currency_data(
+  ffi.Pointer<UnitConverterInstance> instance,
+  ffi.Pointer<ffi.Char> json_data,
+);
+
+@ffi.Native<
+  ffi.Int Function(
+    ffi.Pointer<UnitConverterInstance>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Int,
+    ffi.Pointer<ffi.Char>,
+    ffi.Int,
+  )
+>()
+external int unit_converter_get_currency_symbols(
+  ffi.Pointer<UnitConverterInstance> instance,
+  ffi.Pointer<ffi.Char> from_buffer,
+  int from_buffer_size,
+  ffi.Pointer<ffi.Char> to_buffer,
+  int to_buffer_size,
+);
+
+@ffi.Native<
+  ffi.Int Function(
+    ffi.Pointer<UnitConverterInstance>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Int,
+  )
+>()
+external int unit_converter_get_currency_ratio_equality(
+  ffi.Pointer<UnitConverterInstance> instance,
+  ffi.Pointer<ffi.Char> buffer,
+  int buffer_size,
+);
+
+@ffi.Native<
+  ffi.Int Function(
+    ffi.Pointer<UnitConverterInstance>,
+    ffi.Pointer<ffi.Char>,
+    ffi.Int,
+  )
+>()
+external int unit_converter_get_currency_timestamp(
+  ffi.Pointer<UnitConverterInstance> instance,
+  ffi.Pointer<ffi.Char> buffer,
+  int buffer_size,
+);
+
 /// Input/Output
 @ffi.Native<
   ffi.Void Function(ffi.Pointer<UnitConverterInstance>, CalculatorCommand)
@@ -894,6 +964,17 @@ external void calculator_set_is_in_error_callback(
 external void calculator_set_expression_callback(
   ffi.Pointer<CalculatorInstance> instance,
   CalcDisplaySetExpressionCallback callback,
+);
+
+@ffi.Native<
+  ffi.Void Function(
+    ffi.Pointer<CalculatorInstance>,
+    CalcDisplaySetExpressionTokensCallback,
+  )
+>()
+external void calculator_set_expression_tokens_callback(
+  ffi.Pointer<CalculatorInstance> instance,
+  CalcDisplaySetExpressionTokensCallback callback,
 );
 
 @ffi.Native<
@@ -1193,6 +1274,20 @@ typedef DartCalcDisplaySetExpressionCallbackFunction =
     );
 typedef CalcDisplaySetExpressionCallback =
     ffi.Pointer<ffi.NativeFunction<CalcDisplaySetExpressionCallbackFunction>>;
+typedef CalcDisplaySetExpressionTokensCallbackFunction =
+    ffi.Void Function(
+      ffi.Pointer<ffi.Char> json_tokens,
+      ffi.Pointer<ffi.Void> user_data,
+    );
+typedef DartCalcDisplaySetExpressionTokensCallbackFunction =
+    void Function(
+      ffi.Pointer<ffi.Char> json_tokens,
+      ffi.Pointer<ffi.Void> user_data,
+    );
+typedef CalcDisplaySetExpressionTokensCallback =
+    ffi.Pointer<
+      ffi.NativeFunction<CalcDisplaySetExpressionTokensCallbackFunction>
+    >;
 typedef CalcDisplaySetParenthesisCallbackFunction =
     ffi.Void Function(ffi.UnsignedInt count, ffi.Pointer<ffi.Void> user_data);
 typedef DartCalcDisplaySetParenthesisCallbackFunction =

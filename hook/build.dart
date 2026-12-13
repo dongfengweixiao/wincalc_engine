@@ -109,7 +109,9 @@ void main(List<String> args) async {
           '$calcManagerPath/Header Files',
           '$calcManagerPath/Ratpack',
         ],
-        libraries: ['ratpack', 'cengine'],
+        // Dependent library (cengine) must precede its dependency (ratpack)
+        // for single-pass static archive linkers on Linux/Android.
+        libraries: ['cengine', 'ratpack'],
       );
       await calcManagerBuilder.run(input: input, output: output);
     }

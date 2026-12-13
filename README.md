@@ -20,7 +20,7 @@ Add this to your package's `pubspec.yaml` file:
 
 ```yaml
 dependencies:
-  wincalc_engine: ^0.0.1
+  wincalc_engine: ^0.1.0
 ```
 
 Then run:
@@ -356,6 +356,11 @@ tasks.named("preBuild") {
 ```
 
 This configuration will automatically copy `libc++_shared.so` from your Android NDK to your app's jniLibs directory during the build process.
+
+## Engine Notes & Concurrency Constraints
+
+- **Single-Isolate / Sequential Usage**: Microsoft Calculator's underlying `Ratpack` arithmetic engine uses process-global constants (radix, precision, decimal separator). Do not operate multiple `Calculator` instances concurrently across isolates or interleave instances with conflicting radices/precisions/locale separators simultaneously.
+- **Unit Converter Formatting**: `UnitConverter` internally uses `.` as its decimal separator; localize displayed strings at the UI layer if needed. Speed factors for `Knot` (`51.444`) and `MilesPerHour` (`44.704`) use standard physical conversion constants.
 
 ## Upstream Engine Version & Syncing
 

@@ -113,6 +113,7 @@ namespace CalculationManager
         std::shared_ptr<HISTORYITEM> const& GetHistoryItem(_In_ unsigned int uIdx);
         bool RemoveHistoryItem(_In_ unsigned int uIdx);
         void ClearHistory();
+        void ClearHistory(_In_ CalculatorMode mode);
         size_t MaxHistorySize() const
         {
             return m_pHistory->MaxHistorySize();

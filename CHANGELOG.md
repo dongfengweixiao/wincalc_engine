@@ -1,3 +1,34 @@
+## 0.1.0
+
+### Added
+
+- **Upstream Engine Update & Version Tracking**
+  - Updated vendored `src/CalcManager/` to latest Microsoft Calculator (`e6b8a4e` / `eb8d3b4`), including nested implicit multiplication, parenthesis/precedence stack hardening, integer power overflow protection, and `Reset()` fixes
+  - Added `ms_calculator_version.json`, `MsCalculatorVersion`, `tool/patches/calc_manager.patch`, `tool/sync_calc_manager.dart`, and `AGENTS.md`
+- **High-level Dart Wrappers & Utilities**
+  - Added `Calculator` class with `NativeFinalizer`, type-safe callbacks, locale number formatting (`setLocaleSettings`), JSON history export/import, command snapshots, structured `expressionTokens`, and clipboard `paste()` (`PasteValidator`)
+  - Added `DateCalculator` (pure-Dart port of Windows Calculator's `DateCalculationEngine`)
+  - Added `CalculatorError` & `CalculatorErrorLocalizer` for localized error messages
+  - Added pluggable Currency Converter support (`CurrencyRate`, `UnitConverter.setCurrencyRates`, `currencySymbols`, `currencyRatioEquality`, `currencyTimestamp`)
+  - Enhanced `UnitConverter` with `NativeFinalizer`, `categorySupportsNegative`, `isSwitchedActive`, `saveUserPreferences` / `restoreUserPreferences`, callbacks, and script/country locale variants
+- **Missing C / FFI APIs**
+  - Added `CMD_CHOP`, `CMD_SET_RESULT`, `CMD_MODE_BASIC`, `CMD_MODE_SCIENTIFIC`, `CMD_MODE_PROGRAMMER`
+  - Added `calculator_is_engine_recording`, `calculator_set_precision`, `calculator_get_decimal_separator`, `calculator_display_paste_error`, `calculator_set_locale_settings`, `calculator_get_display_commands_snapshot`, `calculator_get_expression_tokens_json`, `calculator_set_expression_tokens_callback`, `calculator_history_get_max_size`, `calculator_history_get_json_for_mode`, and implemented `calculator_history_set_from_vector`
+- **Cross-platform CI**
+  - Added `.github/workflows/ci.yml` covering Windows, Linux, and macOS builds and tests
+
+### Fixed
+
+- Fixed Linux/Android static library link order in `hook/build.dart` (`['cengine', 'ratpack']`)
+- Fixed cross-platform compilation regression from upstream `<ppltasks.h>` by keeping standard `<future>` in `src/CalcManager`
+- Fixed `calculator_history_load_at()` dropping negative signs (`IOpndCommand::IsNegative()`), switching away from Scientific mode, and lacking replay command whitelist filtering
+- Fixed `calculator_history_clear_for_mode()` side effects and Programmer-mode clear bug via `CalculatorManager::ClearHistory(CalculatorMode)`
+- Fixed `calculator_set_carry_flag()` / `calculator_get_carry_flag()` not connected to `CCalcEngine::m_carryBit`
+- Fixed `calculator_get_radix()` returning stale cached state and `calculator_reset()` state sync
+- Fixed `UnitConverter` default source/target units, whimsical unit flags across 7 categories, bidirectional Angle conversions, Data ARB key typos (`Exabits`/`Exabytes`/`Zetabits`/`Zetabytes`), missing `LongTon`, `swapUnits()`, localized `getSuggestedValue()` / `getUnitAccessibleName()`, and `CalculateSuggested()` `NaN` sorting guard for negative values
+- Fixed `wstring_to_utf8()` UTF-16 surrogate pairs, UTF-8 boundary-safe truncation in `copy_to_buffer()`, and `Calculator.sendNumber()` scientific notation support
+- Fixed Scientific mode `F-E` toggle reset on Clear/Clear-Entry in `example/`
+
 ## 0.0.13
 
 ### Changed

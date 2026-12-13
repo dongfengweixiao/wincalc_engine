@@ -7,9 +7,11 @@ preamble: |
   export 'l10n/generated/wincalc_localizations.dart';
   // Upstream Microsoft Calculator engine version metadata
   export 'src/engine_version.dart';
-  // High-level Dart wrappers
+  // High-level Dart wrappers & utilities
   export 'src/calculator.dart';
+  export 'src/calculator_error.dart';
   export 'src/date_calculator.dart';
+  export 'src/paste_validator.dart';
   export 'src/unit_converter.dart';
 headers:
   entry-points:

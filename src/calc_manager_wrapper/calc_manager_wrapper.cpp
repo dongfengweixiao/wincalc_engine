@@ -5,7 +5,10 @@
 #include "calc_manager_wrapper.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <iomanip>
+#include <sstream>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -33,9 +36,18 @@ static std::string wstring_to_utf8(const std::wstring& wstr) {
     std::string result;
     result.reserve(wstr.size() * 3);
 
-    for (wchar_t wc : wstr) {
-        // Promote to int to avoid shift warnings on Windows where wchar_t is 16-bit
-        unsigned int code_point = static_cast<unsigned int>(wc);
+    for (size_t i = 0; i < wstr.size(); ++i) {
+        uint32_t code_point = static_cast<uint32_t>(wstr[i]);
+        // On platforms with 16-bit wchar_t (Windows UTF-16), decode surrogate pairs.
+        if constexpr (sizeof(wchar_t) == 2) {
+            if (code_point >= 0xD800 && code_point <= 0xDBFF && i + 1 < wstr.size()) {
+                uint32_t low = static_cast<uint32_t>(wstr[i + 1]);
+                if (low >= 0xDC00 && low <= 0xDFFF) {
+                    code_point = 0x10000 + (((code_point - 0xD800) << 10) | (low - 0xDC00));
+                    ++i;
+                }
+            }
+        }
         if (code_point <= 0x7F) {
             result.push_back(static_cast<char>(code_point));
         } else if (code_point <= 0x7FF) {
@@ -45,7 +57,7 @@ static std::string wstring_to_utf8(const std::wstring& wstr) {
             result.push_back(static_cast<char>(0xE0 | ((code_point >> 12) & 0x0F)));
             result.push_back(static_cast<char>(0x80 | ((code_point >> 6) & 0x3F)));
             result.push_back(static_cast<char>(0x80 | (code_point & 0x3F)));
-         } else {
+        } else if (code_point <= 0x10FFFF) {
             result.push_back(static_cast<char>(0xF0 | ((code_point >> 18) & 0x07)));
             result.push_back(static_cast<char>(0x80 | ((code_point >> 12) & 0x3F)));
             result.push_back(static_cast<char>(0x80 | ((code_point >> 6) & 0x3F)));
@@ -295,6 +307,18 @@ struct JsonReader {
         return true;
     }
 
+    bool parseDouble(double& out) {
+        skipWs();
+        if (pos >= len) return false;
+        const char* start = src + pos;
+        char* end = nullptr;
+        double val = std::strtod(start, &end);
+        if (end == start) return false;
+        pos = static_cast<size_t>(end - src);
+        out = val;
+        return true;
+    }
+
     bool parseBool(bool& out) {
         skipWs();
         if (pos + 4 <= len && std::strncmp(src + pos, "true", 4) == 0) {
@@ -477,18 +501,45 @@ struct JsonReader {
 }  // namespace
 
 static int copy_to_buffer(const std::string& str, char* buffer, int buffer_size) {
-    if (!buffer || buffer_size <= 0) return -1;
-
     int len = static_cast<int>(str.length());
+    // Allow querying required byte length (excluding null terminator)
+    if (!buffer || buffer_size == 0) {
+        return buffer_size < 0 ? -1 : len;
+    }
+    if (buffer_size < 0) return -1;
+
     if (len >= buffer_size) {
-        // Buffer too small, copy what we can
-        std::memcpy(buffer, str.c_str(), buffer_size - 1);
-        buffer[buffer_size - 1] = '\0';
-        return buffer_size - 1;
+        // Truncate safely on a UTF-8 code-point boundary so we never split a multibyte char
+        int copy_len = buffer_size - 1;
+        while (copy_len > 0 && (static_cast<unsigned char>(str[copy_len]) & 0xC0) == 0x80) {
+            --copy_len;
+        }
+        std::memcpy(buffer, str.c_str(), copy_len);
+        buffer[copy_len] = '\0';
+        return copy_len;
     }
 
     std::memcpy(buffer, str.c_str(), len + 1);
     return len;
+}
+
+static bool is_valid_replay_command(int command) {
+    return (command >= CMD_0 && command <= CMD_F) ||
+           (command >= CMD_AND && command <= CMD_POWER) ||
+           (command >= CMD_LOGBASEY && command <= CMD_NOR) ||
+           command == CMD_RSHL ||
+           command == CMD_NEGATE ||
+           command == CMD_DECIMAL ||
+           (command >= CMD_CHOP && command <= CMD_PERCENT) ||
+           command == CMD_EXP ||
+           command == CMD_OPENP ||
+           command == CMD_CLOSEP ||
+           (command >= CMD_ASIN && command <= CMD_ATANH) ||
+           (command >= CMD_SEC && command <= CMD_RORC) ||
+           command == CMD_DEGREES ||
+           command == CMD_PI ||
+           command == CMD_EULER ||
+           command == CMD_INV;
 }
 
 // ============================================================================
@@ -685,6 +736,7 @@ class CalcDisplayImpl : public ICalcDisplay {
 public:
     std::wstring primaryDisplay;
     std::wstring expression;
+    std::vector<std::pair<std::wstring, int>> expressionTokens;
     bool hasError = false;
     unsigned int parenthesisCount = 0;
     std::vector<std::wstring> memorizedNumbers;
@@ -730,6 +782,7 @@ struct CalculatorInstance {
     CalcDisplaySetPrimaryDisplayCallback onSetPrimaryDisplay = nullptr;
     CalcDisplaySetIsInErrorCallback onSetIsInError = nullptr;
     CalcDisplaySetExpressionCallback onSetExpression = nullptr;
+    CalcDisplaySetExpressionTokensCallback onSetExpressionTokens = nullptr;
     CalcDisplaySetParenthesisCallback onSetParenthesis = nullptr;
     CalcDisplayOnNoRightParenAddedCallback onNoRightParenAdded = nullptr;
     CalcDisplayMaxDigitsReachedCallback onMaxDigitsReached = nullptr;
@@ -760,11 +813,25 @@ void CalcDisplayImpl::SetIsInError(bool isInError) {
     }
 }
 
+static std::string serialize_expression_tokens_to_json(
+    const std::vector<std::pair<std::wstring, int>>& tokens) {
+    std::string json = "[";
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        if (i > 0) json += ",";
+        json += "{\"text\":\"" + json_escape(wstring_to_utf8(tokens[i].first)) +
+                "\",\"commandIndex\":" + std::to_string(tokens[i].second) + "}";
+    }
+    json += "]";
+    return json;
+}
+
 void CalcDisplayImpl::SetExpressionDisplay(
     _Inout_ std::shared_ptr<std::vector<std::pair<std::wstring, int>>> const& tokens,
     _Inout_ std::shared_ptr<std::vector<std::shared_ptr<IExpressionCommand>>> const& /*commands*/) {
     expression.clear();
+    expressionTokens.clear();
     if (tokens) {
+        expressionTokens = *tokens;
         for (const auto& token : *tokens) {
             expression += token.first;
             expression += L" ";
@@ -775,6 +842,10 @@ void CalcDisplayImpl::SetExpressionDisplay(
     if (parentInstance && parentInstance->onSetExpression) {
         std::string utf8 = wstring_to_utf8(expression);
         parentInstance->onSetExpression(utf8.c_str(), parentInstance->callbackUserData);
+    }
+    if (parentInstance && parentInstance->onSetExpressionTokens) {
+        std::string json = serialize_expression_tokens_to_json(expressionTokens);
+        parentInstance->onSetExpressionTokens(json.c_str(), parentInstance->callbackUserData);
     }
 }
 
@@ -964,6 +1035,13 @@ int calculator_get_expression(CalculatorInstance* instance, char* buffer, int bu
 
     std::string utf8 = wstring_to_utf8(instance->display->expression);
     return copy_to_buffer(utf8, buffer, buffer_size);
+}
+
+int calculator_get_expression_tokens_json(CalculatorInstance* instance, char* buffer, int buffer_size) {
+    if (!instance || !instance->display) return -1;
+
+    std::string json = serialize_expression_tokens_to_json(instance->display->expressionTokens);
+    return copy_to_buffer(json, buffer, buffer_size);
 }
 
 int calculator_has_error(CalculatorInstance* instance) {
@@ -1391,7 +1469,7 @@ void calculator_history_load_at(CalculatorInstance* instance, int index) {
     // Clear current entry state in the current mode without resetting mode/memory
     instance->manager->SendCommand(CalculationManager::Command::CommandCLEAR);
 
-    // Resend all commands from the history item
+    // Resend all commands from the history item (matching StandardCalculatorViewModel.cs)
     for (auto& command : *commands) {
         auto commandType = command->GetCommandType();
 
@@ -1401,29 +1479,47 @@ void calculator_history_load_at(CalculatorInstance* instance, int index) {
                 const auto& cmdList = unaryCmd->GetCommands();
                 if (cmdList && !cmdList->empty()) {
                     for (int cmd : *cmdList) {
-                        instance->manager->SendCommand(static_cast<CalculationManager::Command>(cmd));
+                        if (is_valid_replay_command(cmd)) {
+                            instance->manager->SendCommand(static_cast<CalculationManager::Command>(cmd));
+                        }
                     }
                 }
                 break;
             }
             case CalculationManager::CommandType::BinaryCommand: {
                 auto binaryCmd = static_cast<IBinaryCommand*>(command.get());
-                instance->manager->SendCommand(static_cast<CalculationManager::Command>(binaryCmd->GetCommand()));
+                int cmd = binaryCmd->GetCommand();
+                if (is_valid_replay_command(cmd)) {
+                    instance->manager->SendCommand(static_cast<CalculationManager::Command>(cmd));
+                }
                 break;
             }
             case CalculationManager::CommandType::OperandCommand: {
                 auto opndCmd = static_cast<IOpndCommand*>(command.get());
                 const auto& cmdList = opndCmd->GetCommands();
                 if (cmdList && !cmdList->empty()) {
+                    bool needSign = opndCmd->IsNegative();
                     for (int cmd : *cmdList) {
-                        instance->manager->SendCommand(static_cast<CalculationManager::Command>(cmd));
+                        if (is_valid_replay_command(cmd)) {
+                            instance->manager->SendCommand(static_cast<CalculationManager::Command>(cmd));
+                            if (needSign && cmd != CMD_0 && cmd != CMD_DECIMAL) {
+                                instance->manager->SendCommand(CalculationManager::Command::CommandSIGN);
+                                needSign = false;
+                            }
+                        }
+                    }
+                    if (needSign) {
+                        instance->manager->SendCommand(CalculationManager::Command::CommandSIGN);
                     }
                 }
                 break;
             }
             case CalculationManager::CommandType::Parentheses: {
                 auto parenCmd = static_cast<IParenthesisCommand*>(command.get());
-                instance->manager->SendCommand(static_cast<CalculationManager::Command>(parenCmd->GetCommand()));
+                int cmd = parenCmd->GetCommand();
+                if (is_valid_replay_command(cmd)) {
+                    instance->manager->SendCommand(static_cast<CalculationManager::Command>(cmd));
+                }
                 break;
             }
             default:
@@ -1621,44 +1717,13 @@ void calculator_history_clear_for_mode(CalculatorInstance* instance, CalcMode mo
             calcMode = CalculationManager::CalculatorMode::Scientific;
             break;
         case CALC_MODE_PROGRAMMER:
-            // Programmer mode uses Standard mode history
-            calcMode = CalculationManager::CalculatorMode::Standard;
-            break;
+            // Programmer mode does not maintain separate history; do not clobber active mode state
+            return;
         default:
             return;
     }
 
-    // Clear history by switching to that mode, clearing, then switching back
-    auto currentMode = instance->currentMode;
-
-    // Temporarily switch to the target mode
-    switch (mode) {
-        case CALC_MODE_STANDARD:
-            instance->manager->SetStandardMode();
-            break;
-        case CALC_MODE_SCIENTIFIC:
-            instance->manager->SetScientificMode();
-            break;
-        case CALC_MODE_PROGRAMMER:
-            instance->manager->SetProgrammerMode();
-            break;
-    }
-
-    // Clear the history
-    instance->manager->ClearHistory();
-
-    // Switch back to the original mode
-    switch (currentMode) {
-        case CALC_MODE_STANDARD:
-            instance->manager->SetStandardMode();
-            break;
-        case CALC_MODE_SCIENTIFIC:
-            instance->manager->SetScientificMode();
-            break;
-        case CALC_MODE_PROGRAMMER:
-            instance->manager->SetProgrammerMode();
-            break;
-    }
+    instance->manager->ClearHistory(calcMode);
 }
 
 // ============================================================================
@@ -1715,6 +1780,25 @@ public:
         m_loaded = true;
     }
 
+    static constexpr int kCurrencyCategoryId = 12;
+
+    void setCurrencyEnabled(bool enabled) {
+        m_currencyEnabled = enabled;
+        bool hasCurrency = false;
+        for (auto it = m_categories.begin(); it != m_categories.end(); ++it) {
+            if (it->id == kCurrencyCategoryId) {
+                hasCurrency = true;
+                if (!enabled) {
+                    m_categories.erase(it);
+                }
+                break;
+            }
+        }
+        if (enabled && !hasCurrency) {
+            m_categories.push_back({kCurrencyCategoryId, L"categoryNameCurrency", false});
+        }
+    }
+
     std::vector<UnitConversionManager::Category> GetOrderedCategories() override {
         return m_categories;
     }
@@ -1745,6 +1829,7 @@ public:
 
 private:
     bool m_loaded = false;
+    bool m_currencyEnabled = false;
     std::vector<UnitConversionManager::Category> m_categories;
     std::unordered_map<int, std::vector<UnitConversionManager::Unit>> m_categoryUnits;
     std::unordered_map<int, std::unordered_map<UnitConversionManager::Unit, UnitConversionManager::ConversionData, UnitConversionManager::UnitHash>> m_ratios;
@@ -1754,7 +1839,7 @@ private:
     std::unordered_map<int, bool> m_unitIsConversionSource; // Map unit ID to isConversionSource
     std::unordered_map<int, bool> m_unitIsConversionTarget; // Map unit ID to isConversionTarget
 
-    void addUnit(int categoryId, int unitId, const std::wstring& name, const std::wstring& abbr, int order = 0, bool isWhimsical = false, bool isConversionSource = true, bool isConversionTarget = true) {
+    void addUnit(int categoryId, int unitId, const std::wstring& name, const std::wstring& abbr, int order = 0, bool isWhimsical = false, bool isConversionSource = false, bool isConversionTarget = false) {
         UnitConversionManager::Unit unit(unitId, name, abbr, isConversionSource, isConversionTarget, isWhimsical);
         m_categoryUnits[categoryId].push_back(unit);
         m_unitById[unitId] = unit; // Store complete unit object
@@ -1796,9 +1881,9 @@ private:
 
     void initLengthUnits() {
         // Length units (category 0) - names are ARB keys for localization
-        addUnit(0, 100, L"unitNameMeter", L"unitAbbreviationMeter");
+        addUnit(0, 100, L"unitNameMeter", L"unitAbbreviationMeter", 0, false, true, false);
         addUnit(0, 101, L"unitNameKilometer", L"unitAbbreviationKilometer");
-        addUnit(0, 102, L"unitNameCentimeter", L"unitAbbreviationCentimeter");
+        addUnit(0, 102, L"unitNameCentimeter", L"unitAbbreviationCentimeter", 0, false, false, true);
         addUnit(0, 103, L"unitNameMillimeter", L"unitAbbreviationMillimeter");
         addUnit(0, 104, L"unitNameMicron", L"unitAbbreviationMicron");
         addUnit(0, 105, L"unitNameNanometer", L"unitAbbreviationNanometer");
@@ -1844,10 +1929,10 @@ private:
         addUnit(1, 201, L"unitNameGram", L"unitAbbreviationGram");
         addUnit(1, 210, L"unitNameDecagram", L"unitAbbreviationDecagram");
         addUnit(1, 211, L"unitNameHectogram", L"unitAbbreviationHectogram");
-        addUnit(1, 200, L"unitNameKilogram", L"unitAbbreviationKilogram");
+        addUnit(1, 200, L"unitNameKilogram", L"unitAbbreviationKilogram", 0, false, true, false);
         addUnit(1, 203, L"unitNameTonne", L"unitAbbreviationTonne");
         addUnit(1, 205, L"unitNameOunce", L"unitAbbreviationOunce");
-        addUnit(1, 204, L"unitNamePound", L"unitAbbreviationPound");
+        addUnit(1, 204, L"unitNamePound", L"unitAbbreviationPound", 0, false, false, true);
         addUnit(1, 206, L"unitNameStone", L"unitAbbreviationStone");
         addUnit(1, 212, L"unitNameShortTon", L"unitAbbreviationShortTon");
         addUnit(1, 213, L"unitNameLongTon", L"unitAbbreviationLongTon");
@@ -1883,8 +1968,8 @@ private:
 
     void initTemperatureUnits() {
         // Temperature units (category 2) - names are ARB keys for localization
-        addUnit(2, 300, L"unitNameDegreesCelsius", L"unitAbbreviationDegreesCelsius");
-        addUnit(2, 301, L"unitNameDegreesFahrenheit", L"unitAbbreviationDegreesFahrenheit");
+        addUnit(2, 300, L"unitNameDegreesCelsius", L"unitAbbreviationDegreesCelsius", 0, false, true, false);
+        addUnit(2, 301, L"unitNameDegreesFahrenheit", L"unitAbbreviationDegreesFahrenheit", 0, false, false, true);
         addUnit(2, 302, L"unitNameKelvin", L"unitAbbreviationKelvin");
 
         // Temperature conversions are special (offset-based)
@@ -1902,10 +1987,10 @@ private:
     void initEnergyUnits() {
         // Energy units (category 3) - names are ARB keys for localization
         addUnit(3, 406, L"unitNameElectronVolt", L"unitAbbreviationElectronVolt");
-        addUnit(3, 400, L"unitNameJoule", L"unitAbbreviationJoule");
+        addUnit(3, 400, L"unitNameJoule", L"unitAbbreviationJoule", 0, false, true, false);
         addUnit(3, 401, L"unitNameKilojoule", L"unitAbbreviationKilojoule");
         addUnit(3, 402, L"unitNameCalorie", L"unitAbbreviationCalorie");
-        addUnit(3, 403, L"unitNameKilocalorie", L"unitAbbreviationKilocalorie");
+        addUnit(3, 403, L"unitNameKilocalorie", L"unitAbbreviationKilocalorie", 0, false, false, true);
         addUnit(3, 408, L"unitNameFootPound", L"unitAbbreviationFootPound");
         addUnit(3, 407, L"unitNameBritishThermalUnit", L"unitAbbreviationBritishThermalUnit");
         addUnit(3, 405, L"unitNameKilowatthour", L"unitAbbreviationKilowatthour");
@@ -1936,11 +2021,11 @@ private:
         // Area units (category 4) - names are ARB keys for localization
         addUnit(4, 509, L"unitNameSquareMillimeter", L"unitAbbreviationSquareMillimeter");
         addUnit(4, 502, L"unitNameSquareCentimeter", L"unitAbbreviationSquareCentimeter");
-        addUnit(4, 500, L"unitNameSquareMeter", L"unitAbbreviationSquareMeter");
+        addUnit(4, 500, L"unitNameSquareMeter", L"unitAbbreviationSquareMeter", 0, false, true, false);
         addUnit(4, 503, L"unitNameHectare", L"unitAbbreviationHectare");
         addUnit(4, 501, L"unitNameSquareKilometer", L"unitAbbreviationSquareKilometer");
         addUnit(4, 507, L"unitNameSquareInch", L"unitAbbreviationSquareInch");
-        addUnit(4, 506, L"unitNameSquareFoot", L"unitAbbreviationSquareFoot");
+        addUnit(4, 506, L"unitNameSquareFoot", L"unitAbbreviationSquareFoot", 0, false, false, true);
         addUnit(4, 505, L"unitNameSquareYard", L"unitAbbreviationSquareYard");
         addUnit(4, 508, L"unitNameAcre", L"unitAbbreviationAcre");
         addUnit(4, 504, L"unitNameSquareMile", L"unitAbbreviationSquareMile");
@@ -1976,9 +2061,9 @@ private:
         // Speed units (category 5) - names are ARB keys for localization
         addUnit(5, 606, L"unitNameCentimetersPerSecond", L"unitAbbreviationCentimetersPerSecond");
         addUnit(5, 600, L"unitNameMetersPerSecond", L"unitAbbreviationMetersPerSecond");
-        addUnit(5, 601, L"unitNameKilometersPerHour", L"unitAbbreviationKilometersPerHour");
+        addUnit(5, 601, L"unitNameKilometersPerHour", L"unitAbbreviationKilometersPerHour", 0, false, true, false);
         addUnit(5, 603, L"unitNameFeetPerSecond", L"unitAbbreviationFeetPerSecond");
-        addUnit(5, 602, L"unitNameMilesPerHour", L"unitAbbreviationMilesPerHour");
+        addUnit(5, 602, L"unitNameMilesPerHour", L"unitAbbreviationMilesPerHour", 0, false, false, true);
         addUnit(5, 604, L"unitNameKnot", L"unitAbbreviationKnot");
         addUnit(5, 605, L"unitNameMach", L"unitAbbreviationMach");
 
@@ -2008,8 +2093,8 @@ private:
         addUnit(6, 702, L"unitNameMicrosecond", L"unitAbbreviationMicrosecond");
         addUnit(6, 701, L"unitNameMillisecond", L"unitAbbreviationMillisecond");
         addUnit(6, 700, L"unitNameSecond", L"unitAbbreviationSecond");
-        addUnit(6, 704, L"unitNameMinute", L"unitAbbreviationMinute");
-        addUnit(6, 705, L"unitNameHour", L"unitAbbreviationHour");
+        addUnit(6, 704, L"unitNameMinute", L"unitAbbreviationMinute", 0, false, false, true);
+        addUnit(6, 705, L"unitNameHour", L"unitAbbreviationHour", 0, false, true, false);
         addUnit(6, 706, L"unitNameDay", L"unitAbbreviationDay");
         addUnit(6, 707, L"unitNameWeek", L"unitAbbreviationWeek");
         addUnit(6, 708, L"unitNameYear", L"unitAbbreviationYear");
@@ -2030,8 +2115,8 @@ private:
     void initPowerUnits() {
         // Power units (category 7) - names are ARB keys for localization
         addUnit(7, 800, L"unitNameWatt", L"unitAbbreviationWatt");
-        addUnit(7, 801, L"unitNameKilowatt", L"unitAbbreviationKilowatt");
-        addUnit(7, 803, L"unitNameHorsepower", L"unitAbbreviationHorsepower");
+        addUnit(7, 801, L"unitNameKilowatt", L"unitAbbreviationKilowatt", 0, false, true, false);
+        addUnit(7, 803, L"unitNameHorsepower", L"unitAbbreviationHorsepower", 0, false, false, true);
         addUnit(7, 805, L"unitNameFootPoundPerMinute", L"unitAbbreviationFootPoundPerMinute");
         addUnit(7, 804, L"unitNameBTUPerMinute", L"unitAbbreviationBTUPerMinute");
 
@@ -2064,11 +2149,11 @@ private:
         addUnit(8, 897, L"unitNameKibibytes", L"unitAbbreviationKibibytes");
         addUnit(8, 910, L"unitNameMegabit", L"unitAbbreviationMegabit");
         addUnit(8, 911, L"unitNameMebibits", L"unitAbbreviationMebibits");
-        addUnit(8, 902, L"unitNameMegabyte", L"unitAbbreviationMegabyte");
+        addUnit(8, 902, L"unitNameMegabyte", L"unitAbbreviationMegabyte", 0, false, false, true);
         addUnit(8, 908, L"unitNameMebibytes", L"unitAbbreviationMebibytes");
         addUnit(8, 912, L"unitNameGigabit", L"unitAbbreviationGigabit");
         addUnit(8, 909, L"unitNameGibibits", L"unitAbbreviationGibibits");
-        addUnit(8, 903, L"unitNameGigabyte", L"unitAbbreviationGigabyte");
+        addUnit(8, 903, L"unitNameGigabyte", L"unitAbbreviationGigabyte", 0, false, true, false);
         addUnit(8, 913, L"unitNameGibibytes", L"unitAbbreviationGibibytes");
         addUnit(8, 914, L"unitNameTerabit", L"unitAbbreviationTerabit");
         addUnit(8, 915, L"unitNameTebibits", L"unitAbbreviationTebibits");
@@ -2142,8 +2227,8 @@ private:
 
     void initPressureUnits() {
         // Pressure units (category 9) - names are ARB keys for localization
-        addUnit(9, 1003, L"unitNameAtmosphere", L"unitAbbreviationAtmosphere");
-        addUnit(9, 1002, L"unitNameBar", L"unitAbbreviationBar");
+        addUnit(9, 1003, L"unitNameAtmosphere", L"unitAbbreviationAtmosphere", 0, false, true, false);
+        addUnit(9, 1002, L"unitNameBar", L"unitAbbreviationBar", 0, false, false, true);
         addUnit(9, 1001, L"unitNameKiloPascal", L"unitAbbreviationKiloPascal");
         addUnit(9, 1005, L"unitNameMillimeterOfMercury", L"unitAbbreviationMillimeterOfMercury");
         addUnit(9, 1000, L"unitNamePascal", L"unitAbbreviationPascal");
@@ -2163,8 +2248,8 @@ private:
 
     void initAngleUnits() {
         // Angle units (category 10) - names are ARB keys for localization
-        addUnit(10, 1100, L"unitNameDegree", L"unitAbbreviationDegree");
-        addUnit(10, 1101, L"unitNameRadian", L"unitAbbreviationRadian");
+        addUnit(10, 1100, L"unitNameDegree", L"unitAbbreviationDegree", 0, false, true, false);
+        addUnit(10, 1101, L"unitNameRadian", L"unitAbbreviationRadian", 0, false, false, true);
         addUnit(10, 1102, L"unitNameGradian", L"unitAbbreviationGradian");
 
         // Bidirectional conversions relative to Degrees (matching Windows Calculator)
@@ -2178,9 +2263,9 @@ private:
     void initVolumeUnits() {
         // Volume units (category 11) - names are ARB keys for localization
         // Metric units first
-        addUnit(11, 1201, L"unitNameMilliliter", L"unitAbbreviationMilliliter", 1);
+        addUnit(11, 1201, L"unitNameMilliliter", L"unitAbbreviationMilliliter", 1, false, false, true);
         addUnit(11, 1203, L"unitNameCubicCentimeter", L"unitAbbreviationCubicCentimeter", 2);
-        addUnit(11, 1200, L"unitNameLiter", L"unitAbbreviationLiter", 3);
+        addUnit(11, 1200, L"unitNameLiter", L"unitAbbreviationLiter", 3, false, true, false);
         addUnit(11, 1202, L"unitNameCubicMeter", L"unitAbbreviationCubicMeter", 4);
 
         // US customary units (cooking measures)
@@ -2244,6 +2329,174 @@ private:
 // Unit Converter VM Callback Implementation
 // ============================================================================
 
+// ============================================================================
+// Pluggable Currency Data Loader & Callback Implementation
+// ============================================================================
+
+struct CurrencyRecord {
+    int id = 0;
+    std::wstring code;
+    std::wstring name;
+    std::wstring country;
+    std::wstring symbol;
+    double ratePerBase = 1.0;
+    bool isSource = false;
+    bool isTarget = false;
+};
+
+class DynamicCurrencyDataLoader : public UnitConversionManager::IConverterDataLoader,
+                                  public UnitConversionManager::ICurrencyConverterDataLoader {
+public:
+    void setData(const std::wstring& timestamp, const std::vector<CurrencyRecord>& records) {
+        m_timestamp = timestamp;
+        m_units.clear();
+        m_symbolsById.clear();
+        m_codesById.clear();
+        m_ratiosById.clear();
+
+        if (records.empty()) return;
+
+        bool hasSource = false;
+        bool hasTarget = false;
+        for (const auto& rec : records) {
+            if (rec.isSource) hasSource = true;
+            if (rec.isTarget) hasTarget = true;
+        }
+
+        for (size_t i = 0; i < records.size(); ++i) {
+            const auto& rec = records[i];
+            bool src = hasSource ? rec.isSource : (i == 0);
+            bool tgt = hasTarget ? rec.isTarget : (records.size() > 1 ? i == 1 : i == 0);
+            UnitConversionManager::Unit unit(
+                rec.id,
+                rec.name,
+                rec.country,
+                rec.code,
+                false /* isRtlLanguage */,
+                src,
+                tgt);
+            m_units.push_back(unit);
+            m_symbolsById[rec.id] = rec.symbol;
+            m_codesById[rec.id] = rec.code;
+        }
+
+        for (size_t i = 0; i < records.size(); ++i) {
+            for (size_t j = 0; j < records.size(); ++j) {
+                double ratio = 1.0;
+                if (i != j && records[i].ratePerBase > 0.0 && records[j].ratePerBase > 0.0) {
+                    ratio = records[j].ratePerBase / records[i].ratePerBase;
+                }
+                m_ratiosById[records[i].id][m_units[j]] = UnitConversionManager::ConversionData(ratio, 0.0, false);
+            }
+        }
+    }
+
+    // IConverterDataLoader
+    void LoadData() override {}
+
+    std::vector<UnitConversionManager::Category> GetOrderedCategories() override {
+        return {};
+    }
+
+    std::vector<UnitConversionManager::Unit> GetOrderedUnits(const UnitConversionManager::Category& c) override {
+        if (c.id == UnitConverterDataLoader::kCurrencyCategoryId) {
+            return m_units;
+        }
+        return {};
+    }
+
+    std::unordered_map<UnitConversionManager::Unit, UnitConversionManager::ConversionData, UnitConversionManager::UnitHash>
+    LoadOrderedRatios(const UnitConversionManager::Unit& u) override {
+        auto it = m_ratiosById.find(u.id);
+        if (it != m_ratiosById.end()) {
+            return it->second;
+        }
+        return {};
+    }
+
+    bool SupportsCategory(const UnitConversionManager::Category& target) override {
+        return target.id == UnitConverterDataLoader::kCurrencyCategoryId && !m_units.empty();
+    }
+
+    // ICurrencyConverterDataLoader
+    void SetViewModelCallback(const std::shared_ptr<UnitConversionManager::IViewModelCurrencyCallback>& callback) override {
+        m_currencyCallback = callback;
+    }
+
+    std::pair<std::wstring, std::wstring>
+    GetCurrencySymbols(_In_ const UnitConversionManager::Unit& unit1, _In_ const UnitConversionManager::Unit& unit2) override {
+        auto it1 = m_symbolsById.find(unit1.id);
+        auto it2 = m_symbolsById.find(unit2.id);
+        return {
+            it1 != m_symbolsById.end() ? it1->second : unit1.abbreviation,
+            it2 != m_symbolsById.end() ? it2->second : unit2.abbreviation,
+        };
+    }
+
+    std::pair<std::wstring, std::wstring>
+    GetCurrencyRatioEquality(_In_ const UnitConversionManager::Unit& unit1, _In_ const UnitConversionManager::Unit& unit2) override {
+        double ratio = 1.0;
+        auto itFrom = m_ratiosById.find(unit1.id);
+        if (itFrom != m_ratiosById.end()) {
+            auto itTo = itFrom->second.find(unit2);
+            if (itTo != itFrom->second.end()) {
+                ratio = itTo->second.ratio;
+            }
+        }
+        std::wostringstream oss;
+        oss << std::fixed << std::setprecision(4) << ratio;
+        std::wstring code1 = m_codesById.count(unit1.id) ? m_codesById[unit1.id] : unit1.abbreviation;
+        std::wstring code2 = m_codesById.count(unit2.id) ? m_codesById[unit2.id] : unit2.abbreviation;
+        std::wstring eq = L"1 " + code1 + L" = " + oss.str() + L" " + code2;
+        return {eq, eq};
+    }
+
+    std::wstring GetCurrencyTimestamp() override {
+        return m_timestamp;
+    }
+
+    std::future<bool> TryLoadDataFromCacheAsync() override {
+        return std::async(std::launch::deferred, [hasData = !m_units.empty()] { return hasData; });
+    }
+
+    std::future<bool> TryLoadDataFromWebAsync() override {
+        return std::async(std::launch::deferred, [hasData = !m_units.empty()] { return hasData; });
+    }
+
+    std::future<bool> TryLoadDataFromWebOverrideAsync() override {
+        return std::async(std::launch::deferred, [hasData = !m_units.empty()] { return hasData; });
+    }
+
+private:
+    std::wstring m_timestamp;
+    std::vector<UnitConversionManager::Unit> m_units;
+    std::unordered_map<int, std::wstring> m_symbolsById;
+    std::unordered_map<int, std::wstring> m_codesById;
+    std::unordered_map<int, std::unordered_map<UnitConversionManager::Unit, UnitConversionManager::ConversionData, UnitConversionManager::UnitHash>> m_ratiosById;
+    std::shared_ptr<UnitConversionManager::IViewModelCurrencyCallback> m_currencyCallback;
+};
+
+class CurrencyVMCallbackImpl : public UnitConversionManager::IViewModelCurrencyCallback {
+public:
+    std::wstring fromSymbol;
+    std::wstring toSymbol;
+    std::wstring ratioEquality;
+    std::wstring timestamp;
+
+    void CurrencyDataLoadFinished(bool /*didLoad*/) override {}
+    void CurrencySymbolsCallback(_In_ const std::wstring& fromSym, _In_ const std::wstring& toSym) override {
+        fromSymbol = fromSym;
+        toSymbol = toSym;
+    }
+    void CurrencyRatiosCallback(_In_ const std::wstring& ratioEq, _In_ const std::wstring& /*accRatioEq*/) override {
+        ratioEquality = ratioEq;
+    }
+    void CurrencyTimestampCallback(_In_ const std::wstring& ts, bool /*isWeekOldData*/) override {
+        timestamp = ts;
+    }
+    void NetworkBehaviorChanged(_In_ int /*newBehavior*/) override {}
+};
+
 struct UnitConverterInstance;
 
 class UnitConverterVMCallbackImpl : public UnitConversionManager::IUnitConverterVMCallback {
@@ -2267,7 +2520,9 @@ public:
 struct UnitConverterInstance {
     std::shared_ptr<UnitConversionManager::UnitConverter> converter;
     std::shared_ptr<UnitConverterDataLoader> dataLoader;
+    std::shared_ptr<DynamicCurrencyDataLoader> currencyDataLoader;
     std::shared_ptr<UnitConverterVMCallbackImpl> callback;
+    std::shared_ptr<CurrencyVMCallbackImpl> currencyCallback;
     std::vector<UnitConversionManager::Category> categories;
     std::vector<UnitConversionManager::Unit> currentUnits;
     int currentCategoryId = -1;
@@ -2308,12 +2563,16 @@ UnitConverterInstance* unit_converter_create(void) {
     auto instance = new UnitConverterInstance();
 
     instance->dataLoader = std::make_shared<UnitConverterDataLoader>();
+    instance->currencyDataLoader = std::make_shared<DynamicCurrencyDataLoader>();
     instance->callback = std::make_shared<UnitConverterVMCallbackImpl>();
     instance->callback->parentInstance = instance;
-    instance->converter = std::make_shared<UnitConversionManager::UnitConverter>(instance->dataLoader);
+    instance->currencyCallback = std::make_shared<CurrencyVMCallbackImpl>();
+    instance->converter = std::make_shared<UnitConversionManager::UnitConverter>(
+        instance->dataLoader, instance->currencyDataLoader);
 
     instance->converter->Initialize();
     instance->converter->SetViewModelCallback(instance->callback);
+    instance->converter->SetViewModelCurrencyCallback(instance->currencyCallback);
 
     instance->categories = instance->converter->GetCategories();
 
@@ -2400,6 +2659,9 @@ void unit_converter_set_category(UnitConverterInstance* instance, int category_i
                 instance->unitAccessibleNameMap[unit.id] = unit.name;
                 instance->unitIsConversionSourceMap[unit.id] = unit.isConversionSource;
                 instance->unitIsConversionTargetMap[unit.id] = unit.isConversionTarget;
+            }
+            if (fromUnit.id != -1 && toUnit.id != -1) {
+                instance->converter->SetCurrentUnitTypes(fromUnit, toUnit);
             }
             break;
         }
@@ -2621,6 +2883,129 @@ void unit_converter_set_max_digits_callback(UnitConverterInstance* instance, Uni
     }
 }
 
+int unit_converter_set_currency_data(UnitConverterInstance* instance, const char* json_data) {
+    if (!instance || !instance->converter || !instance->dataLoader || !instance->currencyDataLoader || !json_data) {
+        return -1;
+    }
+
+    JsonReader reader{json_data, std::strlen(json_data), 0};
+    if (!reader.consume('{')) return -2;
+
+    std::string timestamp;
+    std::vector<CurrencyRecord> records;
+    int nextAutoId = 2000;
+
+    if (!reader.consume('}')) {
+        do {
+            std::string key;
+            if (!reader.parseString(key) || !reader.consume(':')) return -3;
+            if (key == "timestamp") {
+                if (!reader.parseString(timestamp)) return -3;
+            } else if (key == "currencies") {
+                if (!reader.consume('[')) return -4;
+                if (!reader.consume(']')) {
+                    do {
+                        if (!reader.consume('{')) return -4;
+                        CurrencyRecord rec;
+                        rec.id = nextAutoId++;
+                        if (!reader.consume('}')) {
+                            do {
+                                std::string ckey;
+                                if (!reader.parseString(ckey) || !reader.consume(':')) return -4;
+                                if (ckey == "id") {
+                                    if (!reader.parseInt(rec.id)) return -4;
+                                } else if (ckey == "code") {
+                                    std::string s;
+                                    if (!reader.parseString(s)) return -4;
+                                    rec.code = utf8_to_wstring(s);
+                                } else if (ckey == "name") {
+                                    std::string s;
+                                    if (!reader.parseString(s)) return -4;
+                                    rec.name = utf8_to_wstring(s);
+                                } else if (ckey == "country") {
+                                    std::string s;
+                                    if (!reader.parseString(s)) return -4;
+                                    rec.country = utf8_to_wstring(s);
+                                } else if (ckey == "symbol") {
+                                    std::string s;
+                                    if (!reader.parseString(s)) return -4;
+                                    rec.symbol = utf8_to_wstring(s);
+                                } else if (ckey == "rate") {
+                                    if (!reader.parseDouble(rec.ratePerBase)) return -4;
+                                } else if (ckey == "isSource") {
+                                    if (!reader.parseBool(rec.isSource)) return -4;
+                                } else if (ckey == "isTarget") {
+                                    if (!reader.parseBool(rec.isTarget)) return -4;
+                                } else {
+                                    if (!reader.skipValue()) return -4;
+                                }
+                            } while (reader.consume(','));
+                            if (!reader.consume('}')) return -4;
+                        }
+                        if (rec.symbol.empty()) rec.symbol = rec.code;
+                        if (rec.name.empty()) rec.name = rec.code;
+                        if (rec.country.empty()) rec.country = rec.code;
+                        if (rec.ratePerBase > 0.0) {
+                            records.push_back(std::move(rec));
+                        }
+                    } while (reader.consume(','));
+                    if (!reader.consume(']')) return -4;
+                }
+            } else {
+                if (!reader.skipValue()) return -3;
+            }
+        } while (reader.consume(','));
+        if (!reader.consume('}')) return -3;
+    }
+
+    std::wstring wts = utf8_to_wstring(timestamp);
+    instance->currencyDataLoader->setData(wts, records);
+    instance->dataLoader->setCurrencyEnabled(!records.empty());
+    if (instance->currencyCallback) {
+        instance->currencyCallback->timestamp = wts;
+    }
+
+    int prevCategoryId = instance->currentCategoryId;
+    instance->converter->ResetCategoriesAndRatios();
+    instance->categories = instance->converter->GetCategories();
+
+    // Re-sync current category state (stay on previous category if still valid)
+    bool foundPrev = false;
+    for (const auto& cat : instance->categories) {
+        if (cat.id == prevCategoryId) {
+            unit_converter_set_category(instance, prevCategoryId);
+            foundPrev = true;
+            break;
+        }
+    }
+    if (!foundPrev && !instance->categories.empty()) {
+        unit_converter_set_category(instance, instance->categories[0].id);
+    }
+
+    return static_cast<int>(records.size());
+}
+
+int unit_converter_get_currency_symbols(UnitConverterInstance* instance, char* from_buffer, int from_buffer_size, char* to_buffer, int to_buffer_size) {
+    if (!instance || !instance->currencyCallback) return -1;
+    std::string fromUtf8 = wstring_to_utf8(instance->currencyCallback->fromSymbol);
+    std::string toUtf8 = wstring_to_utf8(instance->currencyCallback->toSymbol);
+    int r1 = copy_to_buffer(fromUtf8, from_buffer, from_buffer_size);
+    int r2 = copy_to_buffer(toUtf8, to_buffer, to_buffer_size);
+    return (r1 >= 0 && r2 >= 0) ? 0 : -1;
+}
+
+int unit_converter_get_currency_ratio_equality(UnitConverterInstance* instance, char* buffer, int buffer_size) {
+    if (!instance || !instance->currencyCallback) return -1;
+    std::string utf8 = wstring_to_utf8(instance->currencyCallback->ratioEquality);
+    return copy_to_buffer(utf8, buffer, buffer_size);
+}
+
+int unit_converter_get_currency_timestamp(UnitConverterInstance* instance, char* buffer, int buffer_size) {
+    if (!instance || !instance->currencyDataLoader) return -1;
+    std::string utf8 = wstring_to_utf8(instance->currencyDataLoader->GetCurrencyTimestamp());
+    return copy_to_buffer(utf8, buffer, buffer_size);
+}
+
 void unit_converter_send_command(UnitConverterInstance* instance, CalculatorCommand command) {
     if (!instance || !instance->converter) return;
 
@@ -2769,6 +3154,12 @@ void calculator_set_is_in_error_callback(CalculatorInstance* instance, CalcDispl
 void calculator_set_expression_callback(CalculatorInstance* instance, CalcDisplaySetExpressionCallback callback) {
     if (instance) {
         instance->onSetExpression = callback;
+    }
+}
+
+void calculator_set_expression_tokens_callback(CalculatorInstance* instance, CalcDisplaySetExpressionTokensCallback callback) {
+    if (instance) {
+        instance->onSetExpressionTokens = callback;
     }
 }
 

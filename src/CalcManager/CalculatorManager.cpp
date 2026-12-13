@@ -519,6 +519,18 @@ namespace CalculationManager
         m_pHistory->ClearHistory();
     }
 
+    void CalculatorManager::ClearHistory(_In_ CalculatorMode mode)
+    {
+        if (mode == CalculatorMode::Standard)
+        {
+            m_pStdHistory->ClearHistory();
+        }
+        else
+        {
+            m_pSciHistory->ClearHistory();
+        }
+    }
+
     void CalculatorManager::SetRadix(RadixType iRadixType)
     {
         switch (iRadixType)

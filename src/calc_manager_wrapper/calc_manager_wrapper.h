@@ -297,6 +297,7 @@ CALC_API void calculator_send_command(CalculatorInstance* instance, CalculatorCo
 // Results
 CALC_API int calculator_get_primary_display(CalculatorInstance* instance, char* buffer, int buffer_size);
 CALC_API int calculator_get_expression(CalculatorInstance* instance, char* buffer, int buffer_size);
+CALC_API int calculator_get_expression_tokens_json(CalculatorInstance* instance, char* buffer, int buffer_size);
 CALC_API int calculator_has_error(CalculatorInstance* instance);
 
 // State
@@ -452,6 +453,15 @@ CALC_API void unit_converter_set_callback_user_data(UnitConverterInstance* insta
 CALC_API void unit_converter_set_display_callback(UnitConverterInstance* instance, UnitConverterDisplayCallback callback);
 CALC_API void unit_converter_set_max_digits_callback(UnitConverterInstance* instance, UnitConverterMaxDigitsCallback callback);
 
+// Pluggable Currency Converter support (Category ID = 12)
+// JSON format:
+// {"timestamp":"...","currencies":[{"code":"USD","name":"Dollar","country":"United States","symbol":"$","rate":1.0,"isSource":true,"isTarget":false},...]}
+// where `rate` is units per 1 base currency unit (e.g., USD=1.0, EUR=0.92, CNY=7.25).
+CALC_API int unit_converter_set_currency_data(UnitConverterInstance* instance, const char* json_data);
+CALC_API int unit_converter_get_currency_symbols(UnitConverterInstance* instance, char* from_buffer, int from_buffer_size, char* to_buffer, int to_buffer_size);
+CALC_API int unit_converter_get_currency_ratio_equality(UnitConverterInstance* instance, char* buffer, int buffer_size);
+CALC_API int unit_converter_get_currency_timestamp(UnitConverterInstance* instance, char* buffer, int buffer_size);
+
 // Input/Output
 CALC_API void unit_converter_send_command(UnitConverterInstance* instance, CalculatorCommand command);
 CALC_API int unit_converter_get_from_value(UnitConverterInstance* instance, char* buffer, int buffer_size);
@@ -494,6 +504,7 @@ CALC_API int unit_converter_get_suggested_value(UnitConverterInstance* instance,
 typedef void (*CalcDisplaySetPrimaryDisplayCallback)(const char* text, int isError, void* user_data);
 typedef void (*CalcDisplaySetIsInErrorCallback)(int isInError, void* user_data);
 typedef void (*CalcDisplaySetExpressionCallback)(const char* expression, void* user_data);
+typedef void (*CalcDisplaySetExpressionTokensCallback)(const char* json_tokens, void* user_data);
 typedef void (*CalcDisplaySetParenthesisCallback)(unsigned int count, void* user_data);
 typedef void (*CalcDisplayOnNoRightParenAddedCallback)(void* user_data);
 typedef void (*CalcDisplayMaxDigitsReachedCallback)(void* user_data);
@@ -514,6 +525,7 @@ CALC_API void calculator_set_callback_user_data(CalculatorInstance* instance, vo
 CALC_API void calculator_set_primary_display_callback(CalculatorInstance* instance, CalcDisplaySetPrimaryDisplayCallback callback);
 CALC_API void calculator_set_is_in_error_callback(CalculatorInstance* instance, CalcDisplaySetIsInErrorCallback callback);
 CALC_API void calculator_set_expression_callback(CalculatorInstance* instance, CalcDisplaySetExpressionCallback callback);
+CALC_API void calculator_set_expression_tokens_callback(CalculatorInstance* instance, CalcDisplaySetExpressionTokensCallback callback);
 CALC_API void calculator_set_parenthesis_callback(CalculatorInstance* instance, CalcDisplaySetParenthesisCallback callback);
 CALC_API void calculator_set_no_right_paren_callback(CalculatorInstance* instance, CalcDisplayOnNoRightParenAddedCallback callback);
 CALC_API void calculator_set_max_digits_callback(CalculatorInstance* instance, CalcDisplayMaxDigitsReachedCallback callback);
