@@ -118,7 +118,11 @@ namespace CalculationManager
             return m_pHistory->MaxHistorySize();
         }
         CalculationManager::Command GetCurrentDegreeMode();
-        NUM_WIDTH GetCurrentNumWidth();
+        NUM_WIDTH GetCurrentNumWidth() const;
+        uint32_t GetCurrentRadix() const;
+        uint64_t GetCarryBit() const;
+        void SetCarryBit(uint64_t carryBit);
+        void SettingsChanged();
         void SetInHistoryItemLoadMode(_In_ bool isHistoryItemLoadMode);
         std::vector<std::shared_ptr<IExpressionCommand>> GetDisplayCommandsSnapshot() const;
     };

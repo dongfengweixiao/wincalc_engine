@@ -136,11 +136,18 @@ typedef struct UnitConverterInstance UnitConverterInstance;
 #define CMD_CUBEROOT ((CalculatorCommand)116)  // x^(1/3)
 
 // Other scientific
+#define CMD_CHOP ((CalculatorCommand)98)       // int(x) / frac(x) with INV
 #define CMD_FACTORIAL ((CalculatorCommand)113) // n!
 #define CMD_ABS ((CalculatorCommand)413)       // |x|
 #define CMD_FLOOR ((CalculatorCommand)414)     // floor(x)
 #define CMD_CEIL ((CalculatorCommand)415)      // ceil(x)
 #define CMD_DMS ((CalculatorCommand)115)       // Degrees-Minutes-Seconds
+#define CMD_SET_RESULT ((CalculatorCommand)147) // Set result directly (recall state)
+
+// Mode switch commands
+#define CMD_MODE_BASIC ((CalculatorCommand)200)
+#define CMD_MODE_SCIENTIFIC ((CalculatorCommand)201)
+#define CMD_MODE_PROGRAMMER ((CalculatorCommand)209)
 
 // Constants
 #define CMD_PI ((CalculatorCommand)120)        // pi
@@ -295,6 +302,16 @@ CALC_API int calculator_has_error(CalculatorInstance* instance);
 // State
 CALC_API void calculator_reset(CalculatorInstance* instance, int clear_memory);
 CALC_API int calculator_is_input_empty(CalculatorInstance* instance);
+CALC_API int calculator_is_engine_recording(CalculatorInstance* instance);
+CALC_API void calculator_set_precision(CalculatorInstance* instance, int32_t precision);
+CALC_API int calculator_get_decimal_separator(CalculatorInstance* instance, char* buffer, int buffer_size);
+CALC_API void calculator_display_paste_error(CalculatorInstance* instance);
+CALC_API void calculator_set_locale_settings(
+    CalculatorInstance* instance,
+    const char* decimal_separator,
+    const char* thousand_separator,
+    const char* grouping);
+CALC_API int calculator_get_display_commands_snapshot(CalculatorInstance* instance, char* buffer, int buffer_size);
 
 // ============================================================================
 // Programmer Mode Functions
@@ -355,6 +372,7 @@ CALC_API void calculator_memory_clear_all(CalculatorInstance* instance);
 
 // Get history count for current mode
 CALC_API int calculator_history_get_count(CalculatorInstance* instance);
+CALC_API int calculator_history_get_max_size(CalculatorInstance* instance);
 CALC_API int calculator_history_get_expression_at(CalculatorInstance* instance, int index, char* buffer, int buffer_size);
 CALC_API int calculator_history_get_result_at(CalculatorInstance* instance, int index, char* buffer, int buffer_size);
 CALC_API void calculator_history_load_at(CalculatorInstance* instance, int index);
@@ -369,7 +387,10 @@ CALC_API int calculator_history_get_count_for_mode(CalculatorInstance* instance,
 CALC_API int calculator_history_get_expression_at_for_mode(CalculatorInstance* instance, CalcMode mode, int index, char* buffer, int buffer_size);
 CALC_API int calculator_history_get_result_at_for_mode(CalculatorInstance* instance, CalcMode mode, int index, char* buffer, int buffer_size);
 
-// Set history items for current mode (used when switching back to a mode)
+// Serialize history items for a specific mode to JSON
+CALC_API int calculator_history_get_json_for_mode(CalculatorInstance* instance, CalcMode mode, char* buffer, int buffer_size);
+
+// Set history items for current mode (used when switching back to a mode or restoring persisted history)
 CALC_API void calculator_history_set_from_vector(CalculatorInstance* instance, const char* json_data);
 
 // Clear history for a specific mode
@@ -393,6 +414,8 @@ CALC_API void unit_converter_destroy(UnitConverterInstance* instance);
 CALC_API int unit_converter_get_category_count(UnitConverterInstance* instance);
 CALC_API int unit_converter_get_category_name(UnitConverterInstance* instance, int index, char* buffer, int buffer_size);
 CALC_API int unit_converter_get_category_id(UnitConverterInstance* instance, int index);
+CALC_API int unit_converter_category_supports_negative(UnitConverterInstance* instance, int index);
+CALC_API int unit_converter_current_category_supports_negative(UnitConverterInstance* instance);
 CALC_API void unit_converter_set_category(UnitConverterInstance* instance, int category_id);
 CALC_API int unit_converter_get_current_category(UnitConverterInstance* instance);
 
@@ -415,6 +438,19 @@ CALC_API int unit_converter_get_to_unit(UnitConverterInstance* instance);
 
 // Swap units
 CALC_API void unit_converter_swap_units(UnitConverterInstance* instance);
+CALC_API int unit_converter_is_switched_active(UnitConverterInstance* instance);
+
+// User preferences serialization
+CALC_API int unit_converter_save_user_preferences(UnitConverterInstance* instance, char* buffer, int buffer_size);
+CALC_API void unit_converter_restore_user_preferences(UnitConverterInstance* instance, const char* preferences);
+
+// UnitConverter callbacks
+typedef void (*UnitConverterDisplayCallback)(const char* from_value, const char* to_value, void* user_data);
+typedef void (*UnitConverterMaxDigitsCallback)(void* user_data);
+
+CALC_API void unit_converter_set_callback_user_data(UnitConverterInstance* instance, void* user_data);
+CALC_API void unit_converter_set_display_callback(UnitConverterInstance* instance, UnitConverterDisplayCallback callback);
+CALC_API void unit_converter_set_max_digits_callback(UnitConverterInstance* instance, UnitConverterMaxDigitsCallback callback);
 
 // Input/Output
 CALC_API void unit_converter_send_command(UnitConverterInstance* instance, CalculatorCommand command);

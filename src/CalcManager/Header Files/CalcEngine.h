@@ -91,6 +91,8 @@ public:
 
     std::vector<std::shared_ptr<IExpressionCommand>> GetHistoryCollectorCommandsSnapshot() const;
     NUM_WIDTH GetCurrentNumWidth() const;
+    uint64_t GetCarryBit() const;
+    void SetCarryBit(uint64_t carryBit);
 
     // Static methods for the instance
     static void
@@ -99,7 +101,8 @@ public:
     static std::wstring_view GetString(int ids)
     {
         std::wstring key = std::to_wstring(ids);
-        return s_engineStrings.at(key);
+        auto it = s_engineStrings.find(key);
+        return it != s_engineStrings.end() ? std::wstring_view(it->second) : std::wstring_view{};
     }
     static std::wstring_view GetString(std::wstring_view ids)
     {

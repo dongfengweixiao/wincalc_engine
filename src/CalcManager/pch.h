@@ -25,12 +25,10 @@
 
 // Platform-specific includes
 #if defined(_WIN32) && defined(_MSC_VER)
-    #include <intsafe.h>
-    #include <winerror.h>
+#include <intsafe.h>
+#include <winerror.h>
 #else
-    // On non-Windows platforms, winerror_cross_platform.h provides
-    // Windows error codes and HRESULT macros
-    #include "winerror_cross_platform.h"
-    // Note: intsafe.h functionality is implemented in conv.cpp
-    // as custom Calc_ULong* functions
+// On non-Windows platforms, winerror_cross_platform.h provides
+// Windows error codes and HRESULT macros.
+#include "winerror_cross_platform.h"
 #endif

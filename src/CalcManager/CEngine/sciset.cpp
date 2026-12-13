@@ -55,6 +55,16 @@ NUM_WIDTH CCalcEngine::GetCurrentNumWidth() const
     return m_numwidth;
 }
 
+uint64_t CCalcEngine::GetCarryBit() const
+{
+    return m_carryBit;
+}
+
+void CCalcEngine::SetCarryBit(uint64_t carryBit)
+{
+    m_carryBit = carryBit ? 1 : 0;
+}
+
 int32_t CCalcEngine::DwWordBitWidthFromNumWidth(NUM_WIDTH numwidth)
 {
     switch (numwidth)

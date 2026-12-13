@@ -7,9 +7,11 @@ Dart FFI bindings to the Windows Calculator engine, providing a full-featured ca
 - ✅ **Standard Calculator**: Basic arithmetic operations (add, subtract, multiply, divide)
 - ✅ **Scientific Calculator**: Advanced functions including trigonometry, logarithms, exponentials
 - ✅ **Programmer Calculator**: Number base conversions (hex, decimal, octal, binary) and bitwise operations
-- **Memory Operations**: Store, recall, add, subtract values in memory slots
-- ✅ **History Management**: Track and retrieve calculation history per mode
-- **Unit Converter**: Built-in support for various unit conversions
+- ✅ **Memory Operations**: Store, recall, add, subtract values in memory slots
+- ✅ **History Management**: Track, replay, and JSON-serialize calculation history per mode
+- ✅ **Unit Converter**: Built-in support for 12 unit categories with localization, preferences persistence, and callbacks
+- ✅ **Date Calculator**: Pure-Dart Gregorian date difference and add/subtract duration engine matching Windows Calculator
+- ✅ **High-level Dart API + Raw FFI**: Ergonomic `Calculator`, `UnitConverter`, and `DateCalculator` classes with automatic `NativeFinalizer` cleanup, plus full raw C FFI bindings
 - ✅ **Cross-platform**: Works on Linux, macOS（No Tested）, Windows, Android（No Tested）, and iOS(No Tested)
 
 ## Installation
@@ -29,7 +31,57 @@ dart pub get
 
 ## Usage
 
-### Basic Calculator
+### High-level Calculator API (Recommended)
+
+```dart
+import 'package:wincalc_engine/wincalc_engine.dart';
+
+void main() {
+  final calc = Calculator();
+
+  calc.sendNumber(5);
+  calc.sendCommand(CMD_ADD);
+  calc.sendNumber(3);
+  calc.sendCommand(CMD_EQUALS);
+  print('Result: ${calc.primaryDisplay}'); // Result: 8
+
+  // Optional locale number formatting
+  calc.setLocaleSettings(
+    decimalSeparator: ',',
+    thousandSeparator: '.',
+    grouping: '3;0',
+  );
+
+  // Persist & restore history as JSON
+  final historyJson = calc.exportHistoryJson();
+  calc.clearHistory();
+  calc.importHistoryJson(historyJson);
+
+  calc.dispose();
+}
+```
+
+### Date Calculator
+
+```dart
+import 'package:wincalc_engine/wincalc_engine.dart';
+
+void main() {
+  final diff = DateCalculator.calculateDifference(
+    DateTime(2020, 1, 15),
+    DateTime(2023, 4, 25),
+  );
+  print(diff); // DateDifference(years: 3, months: 3, weeks: 1, days: 3)
+
+  final nextMonth = DateCalculator.addDuration(
+    DateTime(2024, 1, 31),
+    const DateDifference(months: 1),
+  );
+  print(nextMonth); // 2024-02-29 00:00:00.000Z
+}
+```
+
+### Basic Calculator (Low-level FFI)
 
 ```dart
 import 'package:wincalc_engine/wincalc_engine.dart';
@@ -304,6 +356,20 @@ tasks.named("preBuild") {
 ```
 
 This configuration will automatically copy `libc++_shared.so` from your Android NDK to your app's jniLibs directory during the build process.
+
+## Upstream Engine Version & Syncing
+
+The native calculation engine (`src/CalcManager`) is vendored directly from [microsoft/calculator](https://github.com/microsoft/calculator)'s `src/CalcManager` directory, with minimal cross-platform and API patches tracked in [`tool/patches/calc_manager.patch`](tool/patches/calc_manager.patch).
+
+- **Version metadata**: Recorded in [`ms_calculator_version.json`](ms_calculator_version.json) (upstream repo commit ID, last `CalcManager` commit ID, sync date, and applied patches) and exposed at runtime via `MsCalculatorVersion`.
+- **Check for updates**:
+  ```bash
+  dart tool/sync_calc_manager.dart --check --source ../ms_calculator
+  ```
+- **Sync to latest upstream**:
+  ```bash
+  dart tool/sync_calc_manager.dart --source ../ms_calculator
+  ```
 
 ## Additional Information
 

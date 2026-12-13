@@ -130,8 +130,8 @@ namespace CalculationManager
 
         if (m_scientificCalculatorEngine)
         {
-            m_scientificCalculatorEngine->ProcessCommand(IDC_DEG);
             m_scientificCalculatorEngine->ProcessCommand(IDC_CLEAR);
+            m_scientificCalculatorEngine->ProcessCommand(IDC_DEG);
 
             if (m_isExponentialFormat)
             {
@@ -139,9 +139,12 @@ namespace CalculationManager
                 m_scientificCalculatorEngine->ProcessCommand(IDC_FE);
             }
         }
+        m_currentDegreeMode = Command::CommandDEG;
+
         if (m_programmerCalculatorEngine)
         {
             m_programmerCalculatorEngine->ProcessCommand(IDC_CLEAR);
+            m_programmerCalculatorEngine->ProcessCommand(IDC_QWORD);
         }
 
         if (clearMemory)
@@ -563,9 +566,43 @@ namespace CalculationManager
         return m_currentDegreeMode;
     }
 
-    NUM_WIDTH CalculatorManager::GetCurrentNumWidth()
+    NUM_WIDTH CalculatorManager::GetCurrentNumWidth() const
     {
         return m_currentCalculatorEngine ? m_currentCalculatorEngine->GetCurrentNumWidth() : NUM_WIDTH::QWORD_WIDTH;
+    }
+
+    uint32_t CalculatorManager::GetCurrentRadix() const
+    {
+        return m_currentCalculatorEngine ? m_currentCalculatorEngine->GetCurrentRadix() : 10;
+    }
+
+    uint64_t CalculatorManager::GetCarryBit() const
+    {
+        return m_currentCalculatorEngine ? m_currentCalculatorEngine->GetCarryBit() : 0;
+    }
+
+    void CalculatorManager::SetCarryBit(uint64_t carryBit)
+    {
+        if (m_currentCalculatorEngine)
+        {
+            m_currentCalculatorEngine->SetCarryBit(carryBit);
+        }
+    }
+
+    void CalculatorManager::SettingsChanged()
+    {
+        if (m_standardCalculatorEngine)
+        {
+            m_standardCalculatorEngine->SettingsChanged();
+        }
+        if (m_scientificCalculatorEngine)
+        {
+            m_scientificCalculatorEngine->SettingsChanged();
+        }
+        if (m_programmerCalculatorEngine)
+        {
+            m_programmerCalculatorEngine->SettingsChanged();
+        }
     }
 
     wstring CalculatorManager::GetResultForRadix(uint32_t radix, int32_t precision, bool groupDigitsPerRadix)

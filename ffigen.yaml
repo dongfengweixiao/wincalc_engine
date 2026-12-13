@@ -2,6 +2,15 @@ name: wincalc_engine
 description: Windows Calculator Engine FFI bindings
 
 output: 'lib/wincalc_engine.dart'
+preamble: |
+  // Localizations for unit converter
+  export 'l10n/generated/wincalc_localizations.dart';
+  // Upstream Microsoft Calculator engine version metadata
+  export 'src/engine_version.dart';
+  // High-level Dart wrappers
+  export 'src/calculator.dart';
+  export 'src/date_calculator.dart';
+  export 'src/unit_converter.dart';
 headers:
   entry-points:
     - 'src/calc_manager_wrapper/calc_manager_wrapper.h'

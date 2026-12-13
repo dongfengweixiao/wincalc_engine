@@ -4,6 +4,7 @@
 
 #include "calc_manager_wrapper.h"
 
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -16,6 +17,7 @@
 #include <CalculatorManager.h>
 #include <CalculatorResource.h>
 #include <EngineStrings.h>
+#include <ExpressionCommand.h>
 #include <ExpressionCommandInterface.h>
 #include <ICalcDisplay.h>
 #include <UnitConverter.h>
@@ -53,6 +55,427 @@ static std::string wstring_to_utf8(const std::wstring& wstr) {
     return result;
 }
 
+static std::wstring utf8_to_wstring(const std::string& str) {
+    std::wstring result;
+    result.reserve(str.size());
+
+    size_t i = 0;
+    while (i < str.size()) {
+        unsigned char c = static_cast<unsigned char>(str[i]);
+        uint32_t code_point = 0;
+        size_t extra_bytes = 0;
+
+        if (c <= 0x7F) {
+            code_point = c;
+            extra_bytes = 0;
+        } else if ((c & 0xE0) == 0xC0) {
+            code_point = c & 0x1F;
+            extra_bytes = 1;
+        } else if ((c & 0xF0) == 0xE0) {
+            code_point = c & 0x0F;
+            extra_bytes = 2;
+        } else if ((c & 0xF8) == 0xF0) {
+            code_point = c & 0x07;
+            extra_bytes = 3;
+        } else {
+            ++i;
+            continue;
+        }
+
+        if (i + extra_bytes >= str.size()) break;
+
+        bool valid = true;
+        for (size_t j = 1; j <= extra_bytes; ++j) {
+            unsigned char cont = static_cast<unsigned char>(str[i + j]);
+            if ((cont & 0xC0) != 0x80) {
+                valid = false;
+                break;
+            }
+            code_point = (code_point << 6) | (cont & 0x3F);
+        }
+        i += extra_bytes + 1;
+        if (!valid) continue;
+
+        if constexpr (sizeof(wchar_t) == 2) {
+            if (code_point <= 0xFFFF) {
+                result.push_back(static_cast<wchar_t>(code_point));
+            } else if (code_point <= 0x10FFFF) {
+                code_point -= 0x10000;
+                result.push_back(static_cast<wchar_t>(0xD800 | (code_point >> 10)));
+                result.push_back(static_cast<wchar_t>(0xDC00 | (code_point & 0x3FF)));
+            }
+        } else {
+            result.push_back(static_cast<wchar_t>(code_point));
+        }
+    }
+    return result;
+}
+
+static std::string json_escape(const std::string& input) {
+    std::string out;
+    out.reserve(input.size() + 8);
+    for (unsigned char c : input) {
+        switch (c) {
+            case '\"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    char buf[7];
+                    std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+                    out += buf;
+                } else {
+                    out.push_back(static_cast<char>(c));
+                }
+                break;
+        }
+    }
+    return out;
+}
+
+static std::string serialize_commands_to_json(
+    const std::vector<std::shared_ptr<IExpressionCommand>>& commands) {
+    std::string json = "[";
+    bool first = true;
+    for (const auto& cmd : commands) {
+        if (!cmd) continue;
+        if (!first) json += ",";
+        first = false;
+
+        auto type = cmd->GetCommandType();
+        json += "{\"type\":" + std::to_string(static_cast<int>(type));
+
+        switch (type) {
+            case CalculationManager::CommandType::UnaryCommand: {
+                auto unary = static_cast<IUnaryCommand*>(cmd.get());
+                json += ",\"commands\":[";
+                const auto& list = unary->GetCommands();
+                if (list) {
+                    for (size_t i = 0; i < list->size(); ++i) {
+                        if (i > 0) json += ",";
+                        json += std::to_string((*list)[i]);
+                    }
+                }
+                json += "]";
+                break;
+            }
+            case CalculationManager::CommandType::BinaryCommand: {
+                auto binary = static_cast<IBinaryCommand*>(cmd.get());
+                json += ",\"command\":" + std::to_string(binary->GetCommand());
+                break;
+            }
+            case CalculationManager::CommandType::OperandCommand: {
+                auto opnd = static_cast<IOpndCommand*>(cmd.get());
+                json += ",\"commands\":[";
+                const auto& list = opnd->GetCommands();
+                if (list) {
+                    for (size_t i = 0; i < list->size(); ++i) {
+                        if (i > 0) json += ",";
+                        json += std::to_string((*list)[i]);
+                    }
+                }
+                json += "],\"isNegative\":";
+                json += (opnd->IsNegative() ? "true" : "false");
+                json += ",\"isDecimal\":";
+                json += (opnd->IsDecimalPresent() ? "true" : "false");
+                json += ",\"isSciFmt\":";
+                json += (opnd->IsSciFmt() ? "true" : "false");
+                break;
+            }
+            case CalculationManager::CommandType::Parentheses: {
+                auto paren = static_cast<IParenthesisCommand*>(cmd.get());
+                json += ",\"command\":" + std::to_string(paren->GetCommand());
+                break;
+            }
+        }
+        json += "}";
+    }
+    json += "]";
+    return json;
+}
+
+// Minimal recursive-descent JSON reader for history restoration
+namespace {
+struct JsonReader {
+    const char* src;
+    size_t len;
+    size_t pos = 0;
+
+    void skipWs() {
+        while (pos < len && (src[pos] == ' ' || src[pos] == '\t' || src[pos] == '\n' || src[pos] == '\r')) {
+            ++pos;
+        }
+    }
+
+    bool consume(char expected) {
+        skipWs();
+        if (pos < len && src[pos] == expected) {
+            ++pos;
+            return true;
+        }
+        return false;
+    }
+
+    bool peek(char expected) {
+        skipWs();
+        return pos < len && src[pos] == expected;
+    }
+
+    bool parseString(std::string& out) {
+        skipWs();
+        if (pos >= len || src[pos] != '\"') return false;
+        ++pos;
+        out.clear();
+        while (pos < len) {
+            char c = src[pos++];
+            if (c == '\"') return true;
+            if (c == '\\') {
+                if (pos >= len) return false;
+                char esc = src[pos++];
+                switch (esc) {
+                    case '\"': out.push_back('\"'); break;
+                    case '\\': out.push_back('\\'); break;
+                    case '/': out.push_back('/'); break;
+                    case 'b': out.push_back('\b'); break;
+                    case 'f': out.push_back('\f'); break;
+                    case 'n': out.push_back('\n'); break;
+                    case 'r': out.push_back('\r'); break;
+                    case 't': out.push_back('\t'); break;
+                    case 'u': {
+                        if (pos + 4 > len) return false;
+                        uint32_t cp = 0;
+                        for (int k = 0; k < 4; ++k) {
+                            char h = src[pos++];
+                            cp <<= 4;
+                            if (h >= '0' && h <= '9') cp |= static_cast<uint32_t>(h - '0');
+                            else if (h >= 'a' && h <= 'f') cp |= static_cast<uint32_t>(h - 'a' + 10);
+                            else if (h >= 'A' && h <= 'F') cp |= static_cast<uint32_t>(h - 'A' + 10);
+                            else return false;
+                        }
+                        if (cp <= 0x7F) {
+                            out.push_back(static_cast<char>(cp));
+                        } else if (cp <= 0x7FF) {
+                            out.push_back(static_cast<char>(0xC0 | ((cp >> 6) & 0x1F)));
+                            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+                        } else {
+                            out.push_back(static_cast<char>(0xE0 | ((cp >> 12) & 0x0F)));
+                            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+                            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+                        }
+                        break;
+                    }
+                    default: out.push_back(esc); break;
+                }
+            } else {
+                out.push_back(c);
+            }
+        }
+        return false;
+    }
+
+    bool parseInt(int& out) {
+        skipWs();
+        if (pos >= len) return false;
+        bool neg = false;
+        if (src[pos] == '-') {
+            neg = true;
+            ++pos;
+        }
+        if (pos >= len || src[pos] < '0' || src[pos] > '9') return false;
+        int64_t val = 0;
+        while (pos < len && src[pos] >= '0' && src[pos] <= '9') {
+            val = val * 10 + (src[pos] - '0');
+            ++pos;
+        }
+        out = static_cast<int>(neg ? -val : val);
+        return true;
+    }
+
+    bool parseBool(bool& out) {
+        skipWs();
+        if (pos + 4 <= len && std::strncmp(src + pos, "true", 4) == 0) {
+            pos += 4;
+            out = true;
+            return true;
+        }
+        if (pos + 5 <= len && std::strncmp(src + pos, "false", 5) == 0) {
+            pos += 5;
+            out = false;
+            return true;
+        }
+        return false;
+    }
+
+    bool skipValue() {
+        skipWs();
+        if (pos >= len) return false;
+        char c = src[pos];
+        if (c == '\"') {
+            std::string dummy;
+            return parseString(dummy);
+        }
+        if (c == '[') {
+            ++pos;
+            if (consume(']')) return true;
+            do {
+                if (!skipValue()) return false;
+            } while (consume(','));
+            return consume(']');
+        }
+        if (c == '{') {
+            ++pos;
+            if (consume('}')) return true;
+            do {
+                std::string k;
+                if (!parseString(k) || !consume(':') || !skipValue()) return false;
+            } while (consume(','));
+            return consume('}');
+        }
+        if (c == 't' || c == 'f') {
+            bool b = false;
+            return parseBool(b);
+        }
+        if (c == 'n' && pos + 4 <= len && std::strncmp(src + pos, "null", 4) == 0) {
+            pos += 4;
+            return true;
+        }
+        while (pos < len && (src[pos] == '-' || src[pos] == '+' || src[pos] == '.' ||
+                             src[pos] == 'e' || src[pos] == 'E' || (src[pos] >= '0' && src[pos] <= '9'))) {
+            ++pos;
+        }
+        return true;
+    }
+
+    bool parseIntArray(std::vector<int>& out) {
+        out.clear();
+        if (!consume('[')) return false;
+        if (consume(']')) return true;
+        do {
+            int v = 0;
+            if (!parseInt(v)) return false;
+            out.push_back(v);
+        } while (consume(','));
+        return consume(']');
+    }
+
+    bool parseCommand(std::shared_ptr<IExpressionCommand>& out) {
+        if (!consume('{')) return false;
+        int type = -1;
+        int singleCmd = 0;
+        std::vector<int> cmdList;
+        bool isNegative = false;
+        bool isDecimal = false;
+        bool isSciFmt = false;
+
+        if (!consume('}')) {
+            do {
+                std::string key;
+                if (!parseString(key) || !consume(':')) return false;
+                if (key == "type") {
+                    if (!parseInt(type)) return false;
+                } else if (key == "command") {
+                    if (!parseInt(singleCmd)) return false;
+                } else if (key == "commands") {
+                    if (!parseIntArray(cmdList)) return false;
+                } else if (key == "isNegative") {
+                    if (!parseBool(isNegative)) return false;
+                } else if (key == "isDecimal") {
+                    if (!parseBool(isDecimal)) return false;
+                } else if (key == "isSciFmt") {
+                    if (!parseBool(isSciFmt)) return false;
+                } else {
+                    if (!skipValue()) return false;
+                }
+            } while (consume(','));
+            if (!consume('}')) return false;
+        }
+
+        switch (static_cast<CalculationManager::CommandType>(type)) {
+            case CalculationManager::CommandType::UnaryCommand: {
+                if (cmdList.size() >= 2) {
+                    out = std::make_shared<CUnaryCommand>(cmdList[0], cmdList[1]);
+                } else if (cmdList.size() == 1) {
+                    out = std::make_shared<CUnaryCommand>(cmdList[0]);
+                } else {
+                    out = std::make_shared<CUnaryCommand>(singleCmd);
+                }
+                return true;
+            }
+            case CalculationManager::CommandType::BinaryCommand:
+                out = std::make_shared<CBinaryCommand>(singleCmd);
+                return true;
+            case CalculationManager::CommandType::OperandCommand: {
+                auto spCmds = std::make_shared<std::vector<int>>(std::move(cmdList));
+                out = std::make_shared<COpndCommand>(spCmds, isNegative, isDecimal, isSciFmt);
+                return true;
+            }
+            case CalculationManager::CommandType::Parentheses:
+                out = std::make_shared<CParentheses>(singleCmd);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    bool parseHistoryItem(std::shared_ptr<CalculationManager::HISTORYITEM>& out) {
+        if (!consume('{')) return false;
+        auto item = std::make_shared<CalculationManager::HISTORYITEM>();
+        item->historyItemVector.spTokens = std::make_shared<std::vector<std::pair<std::wstring, int>>>();
+        item->historyItemVector.spCommands = std::make_shared<std::vector<std::shared_ptr<IExpressionCommand>>>();
+
+        if (!consume('}')) {
+            do {
+                std::string key;
+                if (!parseString(key) || !consume(':')) return false;
+                if (key == "expression") {
+                    std::string expr;
+                    if (!parseString(expr)) return false;
+                    item->historyItemVector.expression = utf8_to_wstring(expr);
+                } else if (key == "result") {
+                    std::string res;
+                    if (!parseString(res)) return false;
+                    item->historyItemVector.result = utf8_to_wstring(res);
+                } else if (key == "tokens") {
+                    if (!consume('[')) return false;
+                    if (!consume(']')) {
+                        do {
+                            if (!consume('[')) return false;
+                            std::string tokText;
+                            int cmdIdx = -1;
+                            if (!parseString(tokText) || !consume(',') || !parseInt(cmdIdx) || !consume(']')) {
+                                return false;
+                            }
+                            item->historyItemVector.spTokens->emplace_back(utf8_to_wstring(tokText), cmdIdx);
+                        } while (consume(','));
+                        if (!consume(']')) return false;
+                    }
+                } else if (key == "commands") {
+                    if (!consume('[')) return false;
+                    if (!consume(']')) {
+                        do {
+                            std::shared_ptr<IExpressionCommand> cmd;
+                            if (!parseCommand(cmd)) return false;
+                            item->historyItemVector.spCommands->push_back(std::move(cmd));
+                        } while (consume(','));
+                        if (!consume(']')) return false;
+                    }
+                } else {
+                    if (!skipValue()) return false;
+                }
+            } while (consume(','));
+            if (!consume('}')) return false;
+        }
+
+        out = std::move(item);
+        return true;
+    }
+};
+}  // namespace
+
 static int copy_to_buffer(const std::string& str, char* buffer, int buffer_size) {
     if (!buffer || buffer_size <= 0) return -1;
 
@@ -74,11 +497,15 @@ static int copy_to_buffer(const std::string& str, char* buffer, int buffer_size)
 
 class ResourceProviderImpl : public CalculationManager::IResourceProvider {
 public:
+    std::wstring decimalSeparator = L".";
+    std::wstring thousandSeparator = L",";
+    std::wstring grouping = L"3;0";
+
     std::wstring GetCEngineString(std::wstring_view id) override {
         // Locale-specific strings
-        if (id == L"sDecimal") return L".";
-        if (id == L"sThousand") return L",";
-        if (id == L"sGrouping") return L"3;0";
+        if (id == L"sDecimal") return decimalSeparator;
+        if (id == L"sThousand") return thousandSeparator;
+        if (id == L"sGrouping") return grouping;
 
         // Engine strings mapping
         static const std::unordered_map<std::wstring_view, std::wstring> engineStrings = {
@@ -191,6 +618,9 @@ public:
             {SIDS_ACOSH, L"acosh"},
             {SIDS_ATANH, L"atanh"},
             {SIDS_POWE, L"e^"},
+            {SIDS_POWTEN2, L"10^"},
+            {SIDS_SQRT2, L"\u221A"},
+            {SIDS_RSH2, L"Rsh"},
             {SIDS_TWOPOWX, L"2^"},
             {SIDS_ABS, L"abs"},
             {SIDS_FLOOR, L"floor"},
@@ -198,6 +628,16 @@ public:
             {SIDS_NAND, L"NAND"},
             {SIDS_NOR, L"NOR"},
             {SIDS_PROGRAMMER_MOD, L"%"},
+            {SIDS_ERR_UNK_CH, L"Unknown character"},
+            {SIDS_ERR_UNK_FN, L"Unknown function"},
+            {SIDS_ERR_UNEX_NUM, L"Unexpected number"},
+            {SIDS_ERR_UNEX_CH, L"Unexpected character"},
+            {SIDS_ERR_UNEX_SZ, L"Unexpected end of input"},
+            {SIDS_ERR_MISMATCH_CLOSE, L"Mismatched closing parenthesis"},
+            {SIDS_ERR_UNEX_END, L"Unexpected end of expression"},
+            {SIDS_ERR_SG_INV_ERROR, L"Invalid input"},
+            {SIDS_ERR_INPUT_OVERFLOW, L"Input overflow"},
+            {SIDS_ERR_OUTPUT_OVERFLOW, L"Output overflow"},
             // Sec, Csc, Cot by angle mode
             {SIDS_SECD, L"sec"},
             {SIDS_ASECD, L"asec"},
@@ -379,7 +819,7 @@ void CalcDisplayImpl::SetMemorizedNumbers(const std::vector<std::wstring>& memor
         std::string json = "[";
         for (size_t i = 0; i < memorizedNums.size(); i++) {
             if (i > 0) json += ",";
-            json += "\"" + wstring_to_utf8(memorizedNums[i]) + "\"";
+            json += "\"" + json_escape(wstring_to_utf8(memorizedNums[i])) + "\"";
         }
         json += "]";
         parentInstance->onSetMemorizedNumbers(json.c_str(), parentInstance->callbackUserData);
@@ -422,6 +862,7 @@ void calculator_set_standard_mode(CalculatorInstance* instance) {
     if (instance && instance->manager) {
         instance->manager->SetStandardMode();
         instance->currentMode = CALC_MODE_STANDARD;
+        instance->currentRadix = CALC_RADIX_DECIMAL;
     }
 }
 
@@ -429,6 +870,7 @@ void calculator_set_scientific_mode(CalculatorInstance* instance) {
     if (instance && instance->manager) {
         instance->manager->SetScientificMode();
         instance->currentMode = CALC_MODE_SCIENTIFIC;
+        instance->currentRadix = CALC_RADIX_DECIMAL;
     }
 }
 
@@ -436,6 +878,7 @@ void calculator_set_programmer_mode(CalculatorInstance* instance) {
     if (instance && instance->manager) {
         instance->manager->SetProgrammerMode();
         instance->currentMode = CALC_MODE_PROGRAMMER;
+        instance->currentRadix = CALC_RADIX_DECIMAL;
     }
 }
 
@@ -449,13 +892,13 @@ int calculator_get_current_mode(CalculatorInstance* instance) {
 void calculator_send_command(CalculatorInstance* instance, CalculatorCommand command) {
     if (!instance || !instance->manager) return;
 
-    // If we're in history load mode, just clear the flag and continue normally
-    // Don't try to recreate the deleted history entry as it may cause display issues
+    // If we're in history load mode, clear the flag and sync with manager
     if (instance->isInHistoryLoadMode) {
         instance->isInHistoryLoadMode = false;
+        instance->manager->SetInHistoryItemLoadMode(false);
     }
 
-    // Track word width changes via commands
+    // Track state changes via commands
     switch (command) {
         case CMD_QWORD:
             instance->currentWordType = CALC_WORD_QWORD;
@@ -477,6 +920,30 @@ void calculator_send_command(CalculatorInstance* instance, CalculatorCommand com
             break;
         case CMD_GRAD:
             instance->currentAngleType = CALC_ANGLE_GRADIANS;
+            break;
+        case CMD_HEX:
+            instance->currentRadix = CALC_RADIX_HEX;
+            break;
+        case CMD_DEC:
+            instance->currentRadix = CALC_RADIX_DECIMAL;
+            break;
+        case CMD_OCT:
+            instance->currentRadix = CALC_RADIX_OCTAL;
+            break;
+        case CMD_BIN:
+            instance->currentRadix = CALC_RADIX_BINARY;
+            break;
+        case static_cast<CalculatorCommand>(CalculationManager::Command::ModeBasic):
+            instance->currentMode = CALC_MODE_STANDARD;
+            instance->currentRadix = CALC_RADIX_DECIMAL;
+            break;
+        case static_cast<CalculatorCommand>(CalculationManager::Command::ModeScientific):
+            instance->currentMode = CALC_MODE_SCIENTIFIC;
+            instance->currentRadix = CALC_RADIX_DECIMAL;
+            break;
+        case static_cast<CalculatorCommand>(CalculationManager::Command::ModeProgrammer):
+            instance->currentMode = CALC_MODE_PROGRAMMER;
+            instance->currentRadix = CALC_RADIX_DECIMAL;
             break;
         default:
             break;
@@ -509,6 +976,14 @@ int calculator_has_error(CalculatorInstance* instance) {
 void calculator_reset(CalculatorInstance* instance, int clear_memory) {
     if (instance && instance->manager) {
         instance->manager->Reset(clear_memory != 0);
+        // CalculatorManager::Reset() restores Standard mode, Decimal radix, DEG angle mode, and QWORD width
+        instance->currentMode = CALC_MODE_STANDARD;
+        instance->currentRadix = CALC_RADIX_DECIMAL;
+        instance->currentAngleType = CALC_ANGLE_DEGREES;
+        instance->currentWordType = CALC_WORD_QWORD;
+        instance->carryFlag = 0;
+        instance->isInHistoryLoadMode = false;
+        instance->manager->SetInHistoryItemLoadMode(false);
     }
 }
 
@@ -517,6 +992,61 @@ int calculator_is_input_empty(CalculatorInstance* instance) {
         return instance->manager->IsInputEmpty() ? 1 : 0;
     }
     return 1;
+}
+
+int calculator_is_engine_recording(CalculatorInstance* instance) {
+    if (instance && instance->manager) {
+        return instance->manager->IsEngineRecording() ? 1 : 0;
+    }
+    return 0;
+}
+
+void calculator_set_precision(CalculatorInstance* instance, int32_t precision) {
+    if (instance && instance->manager && precision > 0) {
+        instance->manager->SetPrecision(precision);
+        instance->manager->UpdateMaxIntDigits();
+    }
+}
+
+int calculator_get_decimal_separator(CalculatorInstance* instance, char* buffer, int buffer_size) {
+    if (!instance || !instance->manager) return -1;
+    std::wstring sep(1, instance->manager->DecimalSeparator());
+    std::string utf8 = wstring_to_utf8(sep);
+    return copy_to_buffer(utf8, buffer, buffer_size);
+}
+
+void calculator_display_paste_error(CalculatorInstance* instance) {
+    if (instance && instance->manager) {
+        instance->manager->DisplayPasteError();
+    }
+}
+
+void calculator_set_locale_settings(
+    CalculatorInstance* instance,
+    const char* decimal_separator,
+    const char* thousand_separator,
+    const char* grouping) {
+    if (!instance || !instance->resourceProvider || !instance->manager) return;
+
+    if (decimal_separator && decimal_separator[0] != '\0') {
+        instance->resourceProvider->decimalSeparator = utf8_to_wstring(decimal_separator);
+    }
+    if (thousand_separator) {
+        instance->resourceProvider->thousandSeparator = utf8_to_wstring(thousand_separator);
+    }
+    if (grouping && grouping[0] != '\0') {
+        instance->resourceProvider->grouping = utf8_to_wstring(grouping);
+    }
+
+    instance->manager->SettingsChanged();
+}
+
+int calculator_get_display_commands_snapshot(CalculatorInstance* instance, char* buffer, int buffer_size) {
+    if (!instance || !instance->manager) return -1;
+
+    auto commands = instance->manager->GetDisplayCommandsSnapshot();
+    std::string json = serialize_commands_to_json(commands);
+    return copy_to_buffer(json, buffer, buffer_size);
 }
 
 // ============================================================================
@@ -540,8 +1070,14 @@ void calculator_set_radix(CalculatorInstance* instance, CalcRadixType radix) {
 }
 
 int calculator_get_radix(CalculatorInstance* instance) {
-    if (instance) {
-        return instance->currentRadix;
+    if (instance && instance->manager) {
+        switch (instance->manager->GetCurrentRadix()) {
+            case 16: return CALC_RADIX_HEX;
+            case 10: return CALC_RADIX_DECIMAL;
+            case 8:  return CALC_RADIX_OCTAL;
+            case 2:  return CALC_RADIX_BINARY;
+            default: return instance->currentRadix;
+        }
     }
     return CALC_RADIX_DECIMAL;
 }
@@ -640,11 +1176,17 @@ int calculator_get_word_width(CalculatorInstance* instance) {
 void calculator_set_carry_flag(CalculatorInstance* instance, int carry) {
     if (instance) {
         instance->carryFlag = carry ? 1 : 0;
+        if (instance->manager) {
+            instance->manager->SetCarryBit(instance->carryFlag);
+        }
     }
 }
 
 int calculator_get_carry_flag(CalculatorInstance* instance) {
     if (instance) {
+        if (instance->manager) {
+            instance->carryFlag = instance->manager->GetCarryBit();
+        }
         return static_cast<int>(instance->carryFlag);
     }
     return 0;
@@ -785,6 +1327,13 @@ int calculator_history_get_count(CalculatorInstance* instance) {
     return 0;
 }
 
+int calculator_history_get_max_size(CalculatorInstance* instance) {
+    if (instance && instance->manager) {
+        return static_cast<int>(instance->manager->MaxHistorySize());
+    }
+    return 0;
+}
+
 int calculator_history_get_expression_at(CalculatorInstance* instance, int index, char* buffer, int buffer_size) {
     if (!instance || !instance->manager) return -1;
 
@@ -819,6 +1368,9 @@ int calculator_is_in_history_load_mode(CalculatorInstance* instance) {
 void calculator_set_history_load_mode(CalculatorInstance* instance, int enabled) {
     if (instance) {
         instance->isInHistoryLoadMode = (enabled != 0);
+        if (instance->manager) {
+            instance->manager->SetInHistoryItemLoadMode(instance->isInHistoryLoadMode);
+        }
     }
 }
 
@@ -833,8 +1385,11 @@ void calculator_history_load_at(CalculatorInstance* instance, int index) {
 
     if (!commands || commands->empty()) return;
 
-    // Reset calculator to clear current state (but keep memory)
-    instance->manager->Reset(false);
+    // Suppress intermediate display updates during history command replay
+    instance->manager->SetInHistoryItemLoadMode(true);
+
+    // Clear current entry state in the current mode without resetting mode/memory
+    instance->manager->SendCommand(CalculationManager::Command::CommandCLEAR);
 
     // Resend all commands from the history item
     for (auto& command : *commands) {
@@ -876,6 +1431,9 @@ void calculator_history_load_at(CalculatorInstance* instance, int index) {
         }
     }
 
+    // Re-enable display updates before finalizing with equals
+    instance->manager->SetInHistoryItemLoadMode(false);
+
     // Send equals to update display and create history entry
     instance->manager->SendCommand(static_cast<CalculationManager::Command>(IDC_EQU));
 
@@ -888,8 +1446,6 @@ void calculator_history_load_at(CalculatorInstance* instance, int index) {
     }
 
     // Set flag to track that we're in "history load" state
-    // When user clicks an operator, we'll stay in this mode so no new entry is created
-    // for that operator, but instead the loaded expression will be finalized in history
     instance->isInHistoryLoadMode = true;
 }
 
@@ -988,16 +1544,69 @@ int calculator_history_get_result_at_for_mode(CalculatorInstance* instance, Calc
     return copy_to_buffer(utf8, buffer, buffer_size);
 }
 
+int calculator_history_get_json_for_mode(CalculatorInstance* instance, CalcMode mode, char* buffer, int buffer_size) {
+    if (!instance || !instance->manager) return -1;
+
+    CalculationManager::CalculatorMode calcMode;
+    switch (mode) {
+        case CALC_MODE_STANDARD:
+            calcMode = CalculationManager::CalculatorMode::Standard;
+            break;
+        case CALC_MODE_SCIENTIFIC:
+            calcMode = CalculationManager::CalculatorMode::Scientific;
+            break;
+        case CALC_MODE_PROGRAMMER:
+            calcMode = CalculationManager::CalculatorMode::Standard;
+            break;
+        default:
+            return -1;
+    }
+
+    const auto& history = instance->manager->GetHistoryItems(calcMode);
+    std::string json = "[";
+    for (size_t i = 0; i < history.size(); ++i) {
+        if (i > 0) json += ",";
+        const auto& vec = history[i]->historyItemVector;
+        json += "{\"expression\":\"" + json_escape(wstring_to_utf8(vec.expression)) + "\"";
+        json += ",\"result\":\"" + json_escape(wstring_to_utf8(vec.result)) + "\"";
+        json += ",\"tokens\":[";
+        if (vec.spTokens) {
+            for (size_t t = 0; t < vec.spTokens->size(); ++t) {
+                if (t > 0) json += ",";
+                const auto& tok = (*vec.spTokens)[t];
+                json += "[\"" + json_escape(wstring_to_utf8(tok.first)) + "\"," + std::to_string(tok.second) + "]";
+            }
+        }
+        json += "],\"commands\":";
+        if (vec.spCommands) {
+            json += serialize_commands_to_json(*vec.spCommands);
+        } else {
+            json += "[]";
+        }
+        json += "}";
+    }
+    json += "]";
+    return copy_to_buffer(json, buffer, buffer_size);
+}
+
 void calculator_history_set_from_vector(CalculatorInstance* instance, const char* json_data) {
-    // This function would restore history from serialized data
-    // For now, we'll implement a simpler approach using the existing SetHistoryItems
-    // Note: A full implementation would require JSON parsing and reconstruction of HISTORYITEM objects
-    // This is a placeholder for future implementation
     if (!instance || !instance->manager || !json_data) return;
 
-    // TODO: Implement JSON deserialization and history restoration
-    // For now, this function is a no-op as the complex HISTORYITEM structure
-    // with spCommands makes serialization challenging
+    JsonReader reader{json_data, std::strlen(json_data), 0};
+    if (!reader.consume('[')) return;
+
+    std::vector<std::shared_ptr<CalculationManager::HISTORYITEM>> items;
+    if (!reader.consume(']')) {
+        do {
+            std::shared_ptr<CalculationManager::HISTORYITEM> item;
+            if (!reader.parseHistoryItem(item)) return;
+            items.push_back(std::move(item));
+        } while (reader.consume(','));
+        if (!reader.consume(']')) return;
+    }
+
+    instance->manager->ClearHistory();
+    instance->manager->SetHistoryItems(items);
 }
 
 void calculator_history_clear_for_mode(CalculatorInstance* instance, CalcMode mode) {
@@ -1073,19 +1682,20 @@ public:
         if (m_loaded) return;
 
         // Define categories — names are ARB keys for localization
+        // supportsNegative matches Windows Calculator (Temperature, Power, Angle)
         m_categories = {
-            {0, L"categoryNameLength", true},
-            {1, L"categoryNameWeight", true},
+            {0, L"categoryNameLength", false},
+            {1, L"categoryNameWeight", false},
             {2, L"categoryNameTemperature", true},
-            {3, L"categoryNameEnergy", true},
-            {4, L"categoryNameArea", true},
-            {5, L"categoryNameSpeed", true},
-            {6, L"categoryNameTime", true},
+            {3, L"categoryNameEnergy", false},
+            {4, L"categoryNameArea", false},
+            {5, L"categoryNameSpeed", false},
+            {6, L"categoryNameTime", false},
             {7, L"categoryNamePower", true},
             {8, L"categoryNameData", false},
-            {9, L"categoryNamePressure", true},
+            {9, L"categoryNamePressure", false},
             {10, L"categoryNameAngle", true},
-            {11, L"categoryNameVolume", true},
+            {11, L"categoryNameVolume", false},
         };
 
         // Define units for each category
@@ -1200,9 +1810,9 @@ private:
         addUnit(0, 111, L"unitNameAngstrom", L"unitAbbreviationAngstrom");
 
         // Whimsical units (at the end)
-        addUnit(0, 180, L"unitNamePaperclip", L"unitAbbreviationPaperclip", true);
-        addUnit(0, 181, L"unitNameHand", L"unitAbbreviationHand", true);
-        addUnit(0, 182, L"unitNameJumboJet", L"unitAbbreviationJumboJet", true);
+        addUnit(0, 180, L"unitNamePaperclip", L"unitAbbreviationPaperclip", 0, true);
+        addUnit(0, 181, L"unitNameHand", L"unitAbbreviationHand", 0, true);
+        addUnit(0, 182, L"unitNameJumboJet", L"unitAbbreviationJumboJet", 0, true);
 
         // Use automatic bidirectional conversion based on factors to meters (base unit)
         // Factors are relative to meters: 1 m = 1.0, 1 km = 1000 m, etc.
@@ -1240,12 +1850,13 @@ private:
         addUnit(1, 204, L"unitNamePound", L"unitAbbreviationPound");
         addUnit(1, 206, L"unitNameStone", L"unitAbbreviationStone");
         addUnit(1, 212, L"unitNameShortTon", L"unitAbbreviationShortTon");
+        addUnit(1, 213, L"unitNameLongTon", L"unitAbbreviationLongTon");
 
         // Whimsical units (at the end)
-        addUnit(1, 280, L"unitNameSnowflake", L"unitAbbreviationSnowflake", true);
-        addUnit(1, 281, L"unitNameSoccerBall", L"unitAbbreviationSoccerBall", true);
-        addUnit(1, 282, L"unitNameElephant", L"unitAbbreviationElephant", true);
-        addUnit(1, 283, L"unitNameWhale", L"unitAbbreviationWhale", true);
+        addUnit(1, 280, L"unitNameSnowflake", L"unitAbbreviationSnowflake", 0, true);
+        addUnit(1, 281, L"unitNameSoccerBall", L"unitAbbreviationSoccerBall", 0, true);
+        addUnit(1, 282, L"unitNameElephant", L"unitAbbreviationElephant", 0, true);
+        addUnit(1, 283, L"unitNameWhale", L"unitAbbreviationWhale", 0, true);
 
         // Use automatic bidirectional conversion based on factors to kilograms (base unit)
         std::vector<std::pair<int, double>> weightFactors;
@@ -1262,6 +1873,7 @@ private:
         weightFactors.push_back(std::make_pair(204, 0.45359237));   // Pounds
         weightFactors.push_back(std::make_pair(206, 6.35029318));   // Stones
         weightFactors.push_back(std::make_pair(212, 907.18474));    // Short tons
+        weightFactors.push_back(std::make_pair(213, 1016.0469088)); // Long tons (UK)
         weightFactors.push_back(std::make_pair(280, 0.000002));     // Snowflakes
         weightFactors.push_back(std::make_pair(281, 0.4325));       // Soccer balls
         weightFactors.push_back(std::make_pair(282, 4000.0));       // Elephants
@@ -1279,7 +1891,7 @@ private:
         addRatio(300, 300, 1.0, 0.0, false);  // C to C: C = C * 1.0 + 0.0
         addRatio(300, 301, 1.8, 32.0, false);    // C to F: F = C * 1.8 + 32
         addRatio(300, 302, 1.0, 273.15, false);  // C to K: K = C + 273.15
-        addRatio(301, 300, 1.0/1.8, -32.0, true); // F to C: C = (F - 32) / 1.8
+        addRatio(301, 300, 0.55555555555555555555555555555556, -32.0, true); // F to C: C = (F - 32) / 1.8
         addRatio(301, 301, 1.0, 0.0, false);  // F to F: F = F * 1.0 + 0.0
         addRatio(301, 302, 0.55555555555555555555555555555556, 459.67, true); // F to K: K = (F + 459.67) / 1.8
         addRatio(302, 300, 1.0, -273.15, false); // K to C: C = K - 273.15
@@ -1299,9 +1911,9 @@ private:
         addUnit(3, 405, L"unitNameKilowatthour", L"unitAbbreviationKilowatthour");
 
         // Whimsical units (at the end)
-        addUnit(3, 480, L"unitNameBattery", L"unitAbbreviationBattery", true);
-        addUnit(3, 481, L"unitNameBanana", L"unitAbbreviationBanana", true);
-        addUnit(3, 482, L"unitNameSliceOfCake", L"unitAbbreviationSliceOfCake", true);
+        addUnit(3, 480, L"unitNameBattery", L"unitAbbreviationBattery", 0, true);
+        addUnit(3, 481, L"unitNameBanana", L"unitAbbreviationBanana", 0, true);
+        addUnit(3, 482, L"unitNameSliceOfCake", L"unitAbbreviationSliceOfCake", 0, true);
 
         // Use automatic bidirectional conversion based on factors to Joules (base unit)
         // Factors are relative to Joules: 1 J = 1.0, etc.
@@ -1334,11 +1946,11 @@ private:
         addUnit(4, 504, L"unitNameSquareMile", L"unitAbbreviationSquareMile");
 
         // Whimsical units (at the end)
-        addUnit(4, 580, L"unitNameHand", L"unitAbbreviationHand", true);
-        addUnit(4, 581, L"unitNamePaper", L"unitAbbreviationPaper", true);
-        addUnit(4, 582, L"unitNameSoccerField", L"unitAbbreviationSoccerField", true);
-        addUnit(4, 583, L"unitNameCastle", L"unitAbbreviationCastle", true);
-        addUnit(4, 584, L"unitNamePyeong", L"unitAbbreviationPyeong", true);
+        addUnit(4, 580, L"unitNameHand", L"unitAbbreviationHand", 0, true);
+        addUnit(4, 581, L"unitNamePaper", L"unitAbbreviationPaper", 0, true);
+        addUnit(4, 582, L"unitNameSoccerField", L"unitAbbreviationSoccerField", 0, true);
+        addUnit(4, 583, L"unitNameCastle", L"unitAbbreviationCastle", 0, true);
+        addUnit(4, 584, L"unitNamePyeong", L"unitAbbreviationPyeong", 0, true);
 
         // Use automatic bidirectional conversion (factors to square meters as base)
         std::vector<std::pair<int, double>> areaFactors;
@@ -1371,9 +1983,9 @@ private:
         addUnit(5, 605, L"unitNameMach", L"unitAbbreviationMach");
 
         // Whimsical units (at the end)
-        addUnit(5, 680, L"unitNameTurtle", L"unitAbbreviationTurtle", true);
-        addUnit(5, 681, L"unitNameHorse", L"unitAbbreviationHorse", true);
-        addUnit(5, 682, L"unitNameJet", L"unitAbbreviationJet", true);
+        addUnit(5, 680, L"unitNameTurtle", L"unitAbbreviationTurtle", 0, true);
+        addUnit(5, 681, L"unitNameHorse", L"unitAbbreviationHorse", 0, true);
+        addUnit(5, 682, L"unitNameJet", L"unitAbbreviationJet", 0, true);
 
         // Use automatic bidirectional conversion (factors to m/s as base)
         // Factors are from original Windows Calculator code (m/s = 100 as base)
@@ -1424,9 +2036,9 @@ private:
         addUnit(7, 804, L"unitNameBTUPerMinute", L"unitAbbreviationBTUPerMinute");
 
         // Whimsical units (at the end)
-        addUnit(7, 780, L"unitNameLightBulb", L"unitAbbreviationLightBulb", true);
-        addUnit(7, 781, L"unitNameHorse", L"unitAbbreviationHorse", true);
-        addUnit(7, 782, L"unitNameTrainEngine", L"unitAbbreviationTrainEngine", true);
+        addUnit(7, 780, L"unitNameLightBulb", L"unitAbbreviationLightBulb", 0, true);
+        addUnit(7, 781, L"unitNameHorse", L"unitAbbreviationHorse", 0, true);
+        addUnit(7, 782, L"unitNameTrainEngine", L"unitAbbreviationTrainEngine", 0, true);
 
         // Use automatic bidirectional conversion (factors to Watts as base)
         std::vector<std::pair<int, double>> powerFactors;
@@ -1466,13 +2078,13 @@ private:
         addUnit(8, 918, L"unitNamePebibits", L"unitAbbreviationPebibits");
         addUnit(8, 905, L"unitNamePetabyte", L"unitAbbreviationPetabyte");
         addUnit(8, 919, L"unitNamePebibytes", L"unitAbbreviationPebibytes");
-        addUnit(8, 920, L"unitNameExabit", L"unitAbbreviationExabit");
+        addUnit(8, 920, L"unitNameExabits", L"unitAbbreviationExabits");
         addUnit(8, 921, L"unitNameExbibits", L"unitAbbreviationExbibits");
-        addUnit(8, 922, L"unitNameExabyte", L"unitAbbreviationExabyte");
+        addUnit(8, 922, L"unitNameExabytes", L"unitAbbreviationExabytes");
         addUnit(8, 923, L"unitNameExbibytes", L"unitAbbreviationExbibytes");
-        addUnit(8, 924, L"unitNameZetabit", L"unitAbbreviationZetabit");
+        addUnit(8, 924, L"unitNameZetabits", L"unitAbbreviationZetabits");
         addUnit(8, 925, L"unitNameZebibits", L"unitAbbreviationZebibits");
-        addUnit(8, 926, L"unitNameZetabyte", L"unitAbbreviationZetabyte");
+        addUnit(8, 926, L"unitNameZetabytes", L"unitAbbreviationZetabytes");
         addUnit(8, 927, L"unitNameZebibytes", L"unitAbbreviationZebibytes");
         addUnit(8, 928, L"unitNameYottabit", L"unitAbbreviationYottabit");
         addUnit(8, 929, L"unitNameYobibits", L"unitAbbreviationYobibits");
@@ -1480,9 +2092,9 @@ private:
         addUnit(8, 931, L"unitNameYobibytes", L"unitAbbreviationYobibytes");
 
         // Whimsical units (at the end)
-        addUnit(8, 880, L"unitNameFloppyDisk", L"unitAbbreviationFloppyDisk", true);
-        addUnit(8, 881, L"unitNameCD", L"unitAbbreviationCD", true);
-        addUnit(8, 882, L"unitNameDVD", L"unitAbbreviationDVD", true);
+        addUnit(8, 880, L"unitNameFloppyDisk", L"unitAbbreviationFloppyDisk", 0, true);
+        addUnit(8, 881, L"unitNameCD", L"unitAbbreviationCD", 0, true);
+        addUnit(8, 882, L"unitNameDVD", L"unitAbbreviationDVD", 0, true);
 
         // Use automatic bidirectional conversion based on factors to Megabytes (base unit for display)
         // Factors are relative to Megabytes: 1 MB = 1.0, etc.
@@ -1555,8 +2167,12 @@ private:
         addUnit(10, 1101, L"unitNameRadian", L"unitAbbreviationRadian");
         addUnit(10, 1102, L"unitNameGradian", L"unitAbbreviationGradian");
 
-        addRatio(1100, 1101, 0.0174533);
-        addRatio(1100, 1102, 1.11111);
+        // Bidirectional conversions relative to Degrees (matching Windows Calculator)
+        std::vector<std::pair<int, double>> angleFactors;
+        angleFactors.push_back(std::make_pair(1100, 1.0));                // Degrees (base)
+        angleFactors.push_back(std::make_pair(1101, 57.29577951308233));  // Radians (180 / pi)
+        angleFactors.push_back(std::make_pair(1102, 0.9));                // Gradians (9 / 10)
+        addBidirectionalConversions(10, angleFactors);
     }
 
     void initVolumeUnits() {
@@ -1628,21 +2244,20 @@ private:
 // Unit Converter VM Callback Implementation
 // ============================================================================
 
+struct UnitConverterInstance;
+
 class UnitConverterVMCallbackImpl : public UnitConversionManager::IUnitConverterVMCallback {
 public:
     std::wstring fromValue;
     std::wstring toValue;
     std::vector<std::tuple<std::wstring, UnitConversionManager::Unit>> suggestedValues;
+    UnitConverterInstance* parentInstance = nullptr;
 
-    void DisplayCallback(const std::wstring& from, const std::wstring& to) override {
-        fromValue = from;
-        toValue = to;
-    }
-
+    void DisplayCallback(const std::wstring& from, const std::wstring& to) override;
     void SuggestedValueCallback(const std::vector<std::tuple<std::wstring, UnitConversionManager::Unit>>& suggestedValues) override {
         this->suggestedValues = suggestedValues;
     }
-    void MaxDigitsReached() override {}
+    void MaxDigitsReached() override;
 };
 
 // ============================================================================
@@ -1662,7 +2277,28 @@ struct UnitConverterInstance {
     std::unordered_map<int, std::wstring> unitAccessibleNameMap; // Map unit ID to accessible name
     std::unordered_map<int, bool> unitIsConversionSourceMap; // Map unit ID to isConversionSource
     std::unordered_map<int, bool> unitIsConversionTargetMap; // Map unit ID to isConversionTarget
+
+    // UnitConverter callbacks
+    void* callbackUserData = nullptr;
+    UnitConverterDisplayCallback onDisplay = nullptr;
+    UnitConverterMaxDigitsCallback onMaxDigits = nullptr;
 };
+
+void UnitConverterVMCallbackImpl::DisplayCallback(const std::wstring& from, const std::wstring& to) {
+    fromValue = from;
+    toValue = to;
+    if (parentInstance && parentInstance->onDisplay) {
+        std::string fromUtf8 = wstring_to_utf8(from);
+        std::string toUtf8 = wstring_to_utf8(to);
+        parentInstance->onDisplay(fromUtf8.c_str(), toUtf8.c_str(), parentInstance->callbackUserData);
+    }
+}
+
+void UnitConverterVMCallbackImpl::MaxDigitsReached() {
+    if (parentInstance && parentInstance->onMaxDigits) {
+        parentInstance->onMaxDigits(parentInstance->callbackUserData);
+    }
+}
 
 // ============================================================================
 // Unit Converter Functions Implementation
@@ -1673,6 +2309,7 @@ UnitConverterInstance* unit_converter_create(void) {
 
     instance->dataLoader = std::make_shared<UnitConverterDataLoader>();
     instance->callback = std::make_shared<UnitConverterVMCallbackImpl>();
+    instance->callback->parentInstance = instance;
     instance->converter = std::make_shared<UnitConversionManager::UnitConverter>(instance->dataLoader);
 
     instance->converter->Initialize();
@@ -1726,6 +2363,18 @@ int unit_converter_get_category_id(UnitConverterInstance* instance, int index) {
         return -1;
     }
     return instance->categories[index].id;
+}
+
+int unit_converter_category_supports_negative(UnitConverterInstance* instance, int index) {
+    if (!instance || index < 0 || index >= static_cast<int>(instance->categories.size())) {
+        return 0;
+    }
+    return instance->categories[index].supportsNegative ? 1 : 0;
+}
+
+int unit_converter_current_category_supports_negative(UnitConverterInstance* instance) {
+    if (!instance || !instance->converter) return 0;
+    return instance->converter->GetCurrentCategory().supportsNegative ? 1 : 0;
 }
 
 void unit_converter_set_category(UnitConverterInstance* instance, int category_id) {
@@ -1908,7 +2557,68 @@ void unit_converter_swap_units(UnitConverterInstance* instance) {
     instance->fromUnitId = instance->toUnitId;
     instance->toUnitId = temp;
 
-    instance->converter->SwitchActive(L"");
+    std::wstring newFromValue = (instance->callback && !instance->callback->toValue.empty())
+        ? instance->callback->toValue
+        : L"0";
+    instance->converter->SwitchActive(newFromValue);
+    instance->converter->Calculate();
+}
+
+int unit_converter_is_switched_active(UnitConverterInstance* instance) {
+    if (!instance || !instance->converter) return 0;
+    return instance->converter->IsSwitchedActive() ? 1 : 0;
+}
+
+int unit_converter_save_user_preferences(UnitConverterInstance* instance, char* buffer, int buffer_size) {
+    if (!instance || !instance->converter) return -1;
+    std::wstring prefs = instance->converter->SaveUserPreferences();
+    std::string utf8 = wstring_to_utf8(prefs);
+    return copy_to_buffer(utf8, buffer, buffer_size);
+}
+
+void unit_converter_restore_user_preferences(UnitConverterInstance* instance, const char* preferences) {
+    if (!instance || !instance->converter || !preferences) return;
+
+    std::wstring wprefs = utf8_to_wstring(preferences);
+    instance->converter->RestoreUserPreferences(wprefs);
+
+    auto restoredCat = instance->converter->GetCurrentCategory();
+    instance->currentCategoryId = restoredCat.id;
+    auto [units, fromUnit, toUnit] = instance->converter->SetCurrentCategory(restoredCat);
+    instance->currentUnits = units;
+    instance->fromUnitId = fromUnit.id;
+    instance->toUnitId = toUnit.id;
+
+    instance->unitOrderMap.clear();
+    instance->unitAccessibleNameMap.clear();
+    instance->unitIsConversionSourceMap.clear();
+    instance->unitIsConversionTargetMap.clear();
+    for (const auto& unit : instance->currentUnits) {
+        instance->unitOrderMap[unit.id] = static_cast<int>(&unit - &instance->currentUnits[0]);
+        instance->unitAccessibleNameMap[unit.id] = unit.name;
+        instance->unitIsConversionSourceMap[unit.id] = unit.isConversionSource;
+        instance->unitIsConversionTargetMap[unit.id] = unit.isConversionTarget;
+    }
+
+    instance->converter->Calculate();
+}
+
+void unit_converter_set_callback_user_data(UnitConverterInstance* instance, void* user_data) {
+    if (instance) {
+        instance->callbackUserData = user_data;
+    }
+}
+
+void unit_converter_set_display_callback(UnitConverterInstance* instance, UnitConverterDisplayCallback callback) {
+    if (instance) {
+        instance->onDisplay = callback;
+    }
+}
+
+void unit_converter_set_max_digits_callback(UnitConverterInstance* instance, UnitConverterMaxDigitsCallback callback) {
+    if (instance) {
+        instance->onMaxDigits = callback;
+    }
 }
 
 void unit_converter_send_command(UnitConverterInstance* instance, CalculatorCommand command) {

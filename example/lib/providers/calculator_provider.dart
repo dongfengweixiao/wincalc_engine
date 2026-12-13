@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wincalc_engine/wincalc_engine.dart';
 import '../services/calculator_service.dart';
+import 'scientific_provider.dart';
 
 /// History item record
 typedef HistoryItem = ({String expression, String result});
@@ -131,15 +132,25 @@ class CalculatorNotifier extends Notifier<CalculatorState> {
     state = state.copyWith(mode: mode);
   }
 
+  void _resetFEIfNeeded() {
+    if (state.mode == CalculatorMode.scientific &&
+        ref.read(scientificProvider).isFEChecked) {
+      ref.read(scientificProvider.notifier).resetFE();
+      _service.sendCommand(CMD_FE);
+    }
+  }
+
   /// Clear the calculator
   void clear() {
     _service.sendCommand(CMD_CLEAR);
+    _resetFEIfNeeded();
     state = _updateState();
   }
 
   /// Clear entry
   void clearEntry() {
     _service.sendCommand(CMD_CENTR);
+    _resetFEIfNeeded();
     state = _updateState();
   }
 
