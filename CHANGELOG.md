@@ -1,3 +1,18 @@
+## 0.1.1
+
+### Changed
+
+- **Upgrade dependencies**
+  - `code_assets` ^1.1.0 → ^2.2.0
+  - `ffi` ^2.1.4 → ^2.2.0
+  - `hooks` ^2.0.0 → ^2.2.0
+  - `native_toolchain_c` ^0.19.0 → ^0.19.6
+  - `build_runner` ^2.13.1 → ^2.17.1
+  - `ffigen` ^20.1.1 → ^23.0.0
+  - `test` ^1.31.1 → ^1.34.0
+- Updated minimum Dart SDK constraint to `^3.11.0` to align with upgraded dev dependencies
+- Regenerated localization delegates (`wincalc_localizations.dart`) and updated `example/analysis_options.yaml` analyzer exclusions
+
 ## 0.1.0
 
 ### Added
